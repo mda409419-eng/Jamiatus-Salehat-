@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#075638"><title>Jamiatus Salehat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+/* Supabase browser configuration: publishable key only */
+window.SUPABASE_URL = "https://cuydisjlsvoujhryclrw.supabase.co";
+window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
+</script>
+<style>
+:root{--g:#075638;--g2:#0b7048;--gold:#c7a45d;--cream:#fffaf0;--paper:#fffefa;--ink:#234433;--muted:#788477;--line:#e9ddc5;--pink:#c77c91}
+*{box-sizing:border-box}body{margin:0;background:#f8f4e9;color:var(--ink);font:14px 'DM Sans',sans-serif}.app{max-width:520px;margin:auto;min-height:100dvh;background:var(--cream);position:relative;padding-bottom:76px;box-shadow:0 0 25px #314b3210}.top{height:104px;background:linear-gradient(120deg,#06452d,#087348);border-bottom:4px solid var(--gold);position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}.plaque{width:86%;height:82px;background:#fff9e9;border:2px solid #d9bb70;border-radius:48% 48% 12px 12px/32% 32% 12px 12px;display:flex;align-items:center;justify-content:center;flex-direction:column;z-index:1;padding-top:12px}.brand{font:700 clamp(20px,5.5vw,26px) 'Playfair Display',serif;color:#10482e;white-space:nowrap}.address{font-size:10px;color:#49664c;margin-top:3px}.flower{position:absolute;font-size:23px}.f1{left:5px;top:7px}.f2{right:5px;top:7px}.f3{left:8px;bottom:1px}.f4{right:8px;bottom:1px}.topactions{position:absolute;top:8px;left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;z-index:2}.iconbtn{border:0;background:transparent;color:inherit;font-size:21px;padding:3px}.compose{display:grid;grid-template-columns:repeat(4,1fr);margin:9px;background:#fffdf7;border:1px solid var(--line);border-radius:14px;overflow:hidden}.compose button{border:0;border-right:1px solid var(--line);background:transparent;padding:8px 1px;color:var(--g);font-size:10px}.compose button:last-child{border:0}.ci{width:32px;height:32px;border-radius:50%;margin:0 auto 4px;background:var(--g);color:white;display:grid;place-items:center;font-size:17px}.orn{text-align:center;color:#b99a52;letter-spacing:6px;font-size:12px;margin:5px}.stories{margin:8px 10px 12px;padding:10px;background:#fffdf7;border:1px solid var(--line);border-radius:14px}.sect{font:600 16px 'Playfair Display',serif;color:var(--g);margin:0 0 9px}.storyrow{display:flex;gap:13px;overflow-x:auto;scrollbar-width:none}.storyrow::-webkit-scrollbar{display:none}.story{flex:0 0 54px;text-align:center}.ring{width:51px;height:51px;border-radius:50%;border:3px solid var(--gold);background:#e9eee2;display:grid;place-items:center;font-size:23px;margin:auto}.ring.add{background:var(--g);color:#fff}.story small{display:block;font-size:9px;margin-top:4px;color:#536b57}.feed{padding:0 10px}.post{background:#fff;border:1px solid var(--line);border-radius:15px;padding:10px;margin-bottom:13px;box-shadow:0 3px 10px #795a2610}.author{display:flex;gap:9px;align-items:center}.avatar{width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);background:#edf0e5;display:grid;place-items:center;font-size:21px;flex-shrink:0}.who{flex:1;min-width:0}.who b{font-size:12px}.muted{font-size:10px;color:var(--muted);margin-top:3px}.caption{font-size:13px;line-height:1.5;margin:10px 0}.square{width:100%;aspect-ratio:1;border-radius:9px;display:grid;place-items:center;text-align:center;color:white;overflow:hidden}.art1{background:linear-gradient(145deg,#e9bd7a,#164b34 76%)}.art2{background:radial-gradient(ellipse,#f5b9ca,#c77c91 55%,#456b45)}.art3{background:linear-gradient(135deg,#14472f,#c8a45a)}.actions{display:flex;justify-content:space-between;padding-top:8px}.actions button{border:0;background:none;color:#354b3b;font-size:12px}.page{display:none;padding:10px}.page.active{display:block}.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(520px,100%);height:68px;padding:7px 3px max(8px,env(safe-area-inset-bottom));display:flex;background:#fffdf7f5;backdrop-filter:blur(12px);border-top:1px solid var(--line);z-index:5}.bottom button{flex:1;border:0;background:transparent;color:#657367;font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px}.bottom b{font-size:21px;font-weight:400}.bottom .active{color:var(--g);font-weight:700}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:22px;background:white;font:12px inherit}.contact{display:flex;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid #f0eadf;cursor:pointer}.contact:last-child{border:0}.contact .who{flex:1}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#35a568}.chat{display:none;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:white}.chathead{background:var(--g);color:white;padding:11px;display:flex;align-items:center;gap:10px}.chatbody{height:55vh;max-height:470px;overflow:auto;padding:12px;background:#fffaf0}.bubble{max-width:82%;width:max-content;background:#e9eee2;border-radius:13px 13px 13px 3px;padding:10px;margin:8px 0;font-size:12px}.bubble.me{margin-left:auto;background:#d9ecdc;border-radius:13px 13px 3px 13px}.sendrow{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}.sendrow input{flex:1;min-width:0;border:1px solid var(--line);border-radius:20px;padding:10px}.sendrow button,.primary{border:0;border-radius:9px;background:var(--g);color:white;padding:10px 13px}.profilecover{height:130px;background:linear-gradient(130deg,#075337,#1b744b,#b49a5b);display:grid;place-items:center;text-align:center;color:#fff;border-radius:12px;position:relative;overflow:hidden}.profilecover:before{content:"🌿 🌼 ❀ ✧ ❀ 🌼 🌿";position:absolute;top:8px;font-size:22px}.profilecover:after{content:"🌸 ❀ 🌿 ❀ 🌸";position:absolute;bottom:7px;font-size:22px}.covertext{font:italic 21px 'Playfair Display',serif}.profiletop{display:flex;align-items:end;justify-content:space-between;margin-top:-38px;position:relative}.profilepic{width:82px;height:82px;border:4px solid var(--cream);outline:2px solid var(--gold);border-radius:50%;background:#e9eee2;display:grid;place-items:center;font-size:38px}.stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;background:white;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}.stats b{display:block;font:700 19px 'Playfair Display';color:var(--g)}.stats small{font-size:10px;color:var(--muted)}.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;background:none;padding:11px 2px;font-size:11px;color:var(--muted)}.tabs button.active{border-bottom:3px solid var(--g);color:var(--g)}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:9px 0}.grid3 div{aspect-ratio:1;display:grid;place-items:center;border-radius:5px;background:linear-gradient(145deg,#e4c48a,#145337);font-size:29px}.field{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font:13px inherit}.modal{display:none;position:fixed;inset:0;background:#102c21dd;z-index:20;align-items:center;justify-content:center;padding:16px}.modal.open{display:flex}.modalbox{background:#fffaf0;border:1px solid var(--gold);border-radius:16px;padding:17px;width:min(430px,100%);max-height:88vh;overflow:auto}.modalbox h3{font:600 20px 'Playfair Display';color:var(--g)}.close{float:right;border:0;background:#e9eddf;border-radius:20px;padding:6px 10px}.hint{font-size:11px;color:var(--muted);line-height:1.6}.status{text-align:center;font-size:11px;color:var(--muted);padding:8px}.badge{font-size:9px;background:#e6efe5;color:var(--g);padding:4px 7px;border-radius:20px}
+</style></head><body><main class="app">
+<header class="top"><div class="topactions"><button class="iconbtn" onclick="showAuth()">♙</button><button class="iconbtn" onclick="toast('Search is coming with feed search')">⌕</button></div><span class="flower f1">🌿🌼</span><span class="flower f2">🌼🌿</span><span class="flower f3">🌸</span><span class="flower f4">🌸</span><div class="plaque"><div class="brand">Jamiatus Salehat ✦</div><div class="address">⌖ Ghorighat, Chatra, Jharkhand</div></div></header>
+<div class="compose"><button onclick="openComposer('post')"><span class="ci">✎</span>Create<br>Post</button><button onclick="openComposer('reel')"><span class="ci">▷</span>Create<br>Reel</button><button onclick="openComposer('story')"><span class="ci">◉</span>Add<br>Story</button><button onclick="openComposer('photo')"><span class="ci">▧</span>Photo<br>Post</button></div>
+<div class="orn">❀ ✧ ❀ ✧ ❀</div>
+<section id="home" class="page active">
+<div class="stories"><div class="sect">✿ Stories <span style="float:right;font:11px 'DM Sans'">See all →</span></div><div class="storyrow" id="stories"><div class="story"><button class="ring add" onclick="openComposer('story')">＋</button><small>Your Story</small></div></div></div>
+<div id="feed" class="feed"><div class="status">Loading posts…</div></div></section>
+<section id="reels" class="page"><h3 class="sect">✿ Jamiatus Moments</h3><div id="reelFeed"></div><p class="hint">Reels uploaded by members will appear here.</p></section>
+<section id="messages" class="page"><div id="inbox"><h2 class="sect">✿ Messages</h2><p class="hint">Private conversations with people in the community.</p><input class="search" placeholder="⌕  Search messages" id="contactSearch"><div class="panel" id="contacts"><div class="status">Sign in to use messages.</div></div></div><div class="chat" id="chat"><div class="chathead"><button class="iconbtn" onclick="backInbox()">‹</button><div class="avatar" id="chatAvatar">🌸</div><div style="flex:1"><b id="chatName">Member</b><div class="muted" style="color:#d9eadc">Private chat</div></div></div><div class="chatbody" id="chatBody"></div><div class="sendrow"><input id="chatInput" placeholder="Write a message…"><button onclick="sendMessage()">➤</button></div></div></section>
+<section id="alerts" class="page"><h2 class="sect">✿ Notifications</h2><div class="panel hint">Your likes, comments and new followers will appear here.</div></section>
+<section id="profile" class="page"><div class="profilecover"><div class="covertext">Ilm • Adab • Ikhlas</div></div><div class="profiletop"><div class="profilepic" id="profileAvatar">👤</div><button class="primary" onclick="editProfile()">✎ Edit Profile</button></div><h2 id="profileName" style="font:600 22px 'Playfair Display';margin:10px 0 2px">Your Name</h2><div class="muted" id="profileHandle">@username · Member</div><p id="profileBio" style="font-size:12px;line-height:1.6">Assalamu Alaikum! Sharing knowledge, kindness and beautiful moments. 🌿</p><div class="stats"><div><b id="postCount">0</b><small>Posts</small></div><div><b id="followerCount">0</b><small>Followers</small></div><div><b id="followingCount">0</b><small>Following</small></div></div><div class="panel"><b class="sect">✿ About Me</b><p class="hint">📍 Jharkhand, India<br>📖 Ilm • Adab • Ikhlas<br>🌿 Jamiatus Salehat</p></div><div class="tabs"><button class="active" onclick="profileTab('myPosts',this)">▦ Posts</button><button onclick="profileTab('myPhotos',this)">▧ Photos</button><button onclick="profileTab('saved',this)">♧ Saved</button></div><div id="myPosts"></div><div id="myPhotos" style="display:none" class="grid3"></div><div id="saved" style="display:none" class="hint panel">Your saved posts will appear here.</div><div class="panel" id="adminPanel" style="display:none"><div class="sect">✿ Admin Dashboard</div><p class="hint">Review new registrations and approve or reject membership requests.</p><div id="pendingMembers" class="hint">Loading requests…</div></div>
+<div class="panel"><div class="sect">⚙ Account & Settings</div><button class="field" onclick="showAuth()">Sign in / Create account</button><button class="field" onclick="toast('Privacy settings will be available after account setup')">🔒 Privacy & Security</button><button class="field" onclick="signOut()">↪ Log out</button></div></section>
+<nav class="bottom"><button class="active" data-page="home" onclick="go('home',this)"><b>⌂</b>Home</button><button data-page="reels" onclick="go('reels',this)"><b>▷</b>Reels</button><button data-page="messages" onclick="go('messages',this)"><b>☏</b>Messages</button><button data-page="alerts" onclick="go('alerts',this)"><b>♧</b>Alerts</button><button data-page="profile" onclick="go('profile',this)"><b>♙</b>Profile</button></nav>
+<div class="status" id="globalStatus">Ilm • Adab • Ikhlas　❀</div></main>
+<div class="modal" id="storyViewer" style="background:#071d14f2"><div class="modalbox" style="background:#102e21;color:white;max-width:420px;text-align:center"><button class="close" onclick="closeModal('storyViewer')">✕</button><div id="storyContent" style="min-height:55vh;display:grid;place-items:center;white-space:pre-wrap"></div><div id="storyCaption" style="padding:12px"></div></div></div>
+<div class="modal" id="authModal"><div class="modalbox"><button class="close" onclick="closeModal('authModal')">✕</button><h3 id="authTitle">Welcome</h3><p class="hint">Create your account or sign in to participate.</p><select class="field" id="authMethod" onchange="updateAuthFields()"><option value="email">Email + Password</option><option value="phone">Mobile Number + Password</option></select><input class="field" id="authName" placeholder="Your full name (for registration)"><div id="authEmailWrap"><input class="field" id="authEmail" type="email" placeholder="Email address" autocomplete="email"></div><div id="authPhoneWrap" style="display:none"><input class="field" id="authPhone" type="tel" inputmode="tel" placeholder="Mobile number (e.g. 9876543210)" autocomplete="tel"><p class="hint">India number ke liye 10 digit number likhein. Country code +91 automatically add hoga.</p></div><input class="field" id="authPassword" type="password" placeholder="Password (at least 8 characters)" autocomplete="current-password"><button class="primary" style="width:100%;margin:5px 0" onclick="register()">Create account</button><button class="field" style="width:100%" onclick="login()">Already registered? Sign in</button><div id="authOtpWrap" hidden><input class="field" id="authOtp" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter SMS OTP"><button class="primary" style="width:100%" onclick="verifyPhoneOtp()">Verify mobile number</button></div><div class="status" id="authStatus"></div></div></div>
+<div class="modal" id="composeModal"><div class="modalbox"><button class="close" onclick="closeModal('composeModal')">✕</button><h3 id="composeTitle">Create Post</h3><textarea class="field" id="postText" rows="4" placeholder="Share something meaningful…"></textarea><label class="hint">Add a photo or video</label><input class="field" type="file" id="mediaFile" accept="image/*,video/*"><button class="primary" style="width:100%" onclick="publish()">Publish</button><div class="status" id="composeStatus"></div></div></div>
+<div class="modal" id="editModal"><div class="modalbox"><button class="close" onclick="closeModal('editModal')">✕</button><h3>Edit Profile</h3><input class="field" id="editName" placeholder="Full name"><input class="field" id="editUsername" placeholder="Username"><textarea class="field" id="editBio" placeholder="Bio"></textarea><label class="hint">Profile photo</label><input class="field" id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp"><button class="primary" onclick="saveProfile()">Save changes</button></div></div>
+<script>
+const $=id=>document.getElementById(id);let sb=null,user=null,currentChat=null,composeKind='post';
+if(window.supabase&&window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPABASE_URL.includes('YOUR_'))sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+function toast(s){$('globalStatus').textContent=s}
+function go(p,b){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');if(p==='messages')loadContacts();if(p==='profile')loadProfile()}
+function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}
+let pendingPhone=null;
+function showAuth(){openModal('authModal');updateAuthFields()}
+function updateAuthFields(){let phoneMode=$('authMethod').value==='phone';$('authEmailWrap').style.display=phoneMode?'none':'block';$('authPhoneWrap').style.display=phoneMode?'block':'none';$('authOtpWrap').hidden=true;$('authStatus').textContent='';pendingPhone=null}
+function normalizePhone(value){let v=value.replace(/[\s()-]/g,'');if(/^\d{10}$/.test(v))v='+91'+v;else if(/^0\d{10}$/.test(v))v='+91'+v.slice(1);if(!/^\+[1-9]\d{7,14}$/.test(v))return '';return v}
+async function finishAuth(data){if(!data||!data.session)return;user=data.user;closeModal('authModal');await ensureProfile();await loadProfile();await loadFeed();await loadContacts()}
+async function register(){
+ if(!sb)return $('authStatus').textContent='Supabase config is missing.';
+ let password=$('authPassword').value,name=$('authName').value.trim();
+ if(!name||password.length<8)return $('authStatus').textContent='Enter your name and a password of at least 8 characters.';
+ $('authStatus').textContent='Creating account…';
+ if($('authMethod').value==='email'){
+  let email=$('authEmail').value.trim();if(!email)return $('authStatus').textContent='Enter your email address.';
+  let {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name}}});
+  $('authStatus').textContent=error?error.message:(data.session?'Account created and signed in.':'Account created. Email confirmation is required; check your inbox and spam folder.');
+  if(data.session)await finishAuth(data);else if(data.user)toast('Email confirmation may be required.');
+ }else{
+  let phone=normalizePhone($('authPhone').value);if(!phone)return $('authStatus').textContent='Enter a valid mobile number with country code, or a 10-digit Indian number.';
+  let {data,error}=await sb.auth.signUp({phone,password,options:{data:{full_name:name}}});
+  if(error){$('authStatus').textContent=error.message;return;}
+  pendingPhone=phone;
+  if(data.session){$('authStatus').textContent='Mobile account created and verified.';await finishAuth(data);}
+  else{$('authOtpWrap').hidden=false;$('authStatus').textContent='SMS OTP sent to '+phone+'. Enter the OTP to verify your number.';}
+ }
+}
+async function verifyPhoneOtp(){
+ if(!sb||!pendingPhone)return $('authStatus').textContent='Pehle mobile number se account create karein.';
+ let token=$('authOtp').value.trim();if(!token)return $('authStatus').textContent='SMS se mila OTP enter karein.';
+ $('authStatus').textContent='Verifying OTP…';
+ let {data,error}=await sb.auth.verifyOtp({phone:pendingPhone,token,type:'sms'});
+ $('authStatus').textContent=error?error.message:'Mobile number verified.';
+ if(data.session)await finishAuth(data);
+}
+async function login(){
+ if(!sb)return $('authStatus').textContent='Supabase config is missing.';
+ let password=$('authPassword').value;if(!password)return $('authStatus').textContent='Enter your password.';
+ $('authStatus').textContent='Signing in…';
+ let credentials;
+ if($('authMethod').value==='email'){
+  let email=$('authEmail').value.trim();if(!email)return $('authStatus').textContent='Enter your email address.';
+  credentials={email,password};
+ }else{
+  let phone=normalizePhone($('authPhone').value);if(!phone)return $('authStatus').textContent='Enter a valid mobile number.';
+  credentials={phone,password};
+ }
+ let {data,error}=await sb.auth.signInWithPassword(credentials);
+ $('authStatus').textContent=error?error.message:'Signed in successfully.';
+ if(data.session)await finishAuth(data);
+}
+async function signOut(){if(sb)await sb.auth.signOut();user=null;toast('Signed out')}
+async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data)await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7)});}
+function openComposer(k){if(!user)return showAuth();composeKind=k;$('composeTitle').textContent=k==='story'?'Add Story':k==='reel'?'Create Reel':'Create Post';$('postText').placeholder=k==='story'?'Write a story…':k==='reel'?'Add a reel caption…':'Share something meaningful…';openModal('composeModal')}
+async function publish(){if(!sb||!user)return $('composeStatus').textContent='Sign in and connect Supabase first.';let text=$('postText').value.trim(),file=$('mediaFile').files[0];if(!text&&!file)return $('composeStatus').textContent='Write something or select a media file.';let media_url=null,media_type=null;if(file){let ext=file.name.split('.').pop(),path=user.id+'/'+Date.now()+'.'+ext;let {error}=await sb.storage.from('community-media').upload(path,file,{upsert:false});if(error)return $('composeStatus').textContent=error.message;let {data}=sb.storage.from('community-media').getPublicUrl(path);media_url=data.publicUrl;media_type=file.type.startsWith('video')?'video':'image'}let table=composeKind==='story'?'stories':'posts';let row={user_id:user.id,body:text,media_url,media_type};if(composeKind==='story')row.expires_at=new Date(Date.now()+86400000).toISOString();let {error}=await sb.from(table).insert(row);$('composeStatus').textContent=error?error.message:'Published.';if(!error){closeModal('composeModal');$('postText').value='';$('mediaFile').value='';loadFeed()}}
+async function loadFeed(){
+ if(!sb){$('feed').innerHTML='<div class="post"><div class="caption">Welcome to Jamiatus Salehat 🌿</div><div class="square art1"><div><div style="font-size:75px">🕌</div><b style="font:22px Georgia">Ilm • Adab • Ikhlas</b><div>❀ ✧ ❀</div></div></div><p class="hint">Connect Supabase to publish and load real member posts.</p></div>';return;}
+ let {data,error}=await sb.from('posts').select('*,profiles(full_name,username)').order('created_at',{ascending:false}).limit(50);
+ if(error){$('feed').innerHTML='<div class="status">'+esc(error.message)+'</div>';return;}
+ const cards=await Promise.all((data||[]).map(async p=>{const url=p.media_url?await mediaUrl(p.media_url):'';return `<article class="post"><div class="author"><div class="avatar">🌿</div><div class="who"><b>${esc(p.profiles?.full_name||'Member')}</b><div class="muted">@${esc(p.profiles?.username||'member')} · ${ago(p.created_at)}</div></div><span class="badge">Public</span></div><div class="caption">${esc(p.body||'')}</div>${url?(p.media_type==='video'?`<video controls playsinline src="${esc(url)}" style="width:100%;border-radius:9px"></video>`:`<img src="${esc(url)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">`):''}<div class="actions"><button onclick="likePost('${p.id}')">♡ Like</button><button onclick="commentPost('${p.id}')">◯ Comment</button><button onclick="toast('Share link copied when deployed')">↗ Share</button></div></article>`;}));
+ $('feed').innerHTML=cards.join('')||'<div class="status">No posts yet. Be the first to share something!</div>';await loadStories();
+}
+async function loadStories(){
+ if(!sb)return;let {data,error}=await sb.from('stories').select('*,profiles(full_name)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
+ if(error){$('stories').innerHTML='<p class="hint">'+esc(error.message)+'</p>';return;}
+ $('stories').innerHTML='<div class="story"><button class="ring add" onclick="openComposer(\'story\')">＋</button><small>Your Story</small></div>'+(data||[]).map(s=>`<div class="story" onclick="viewStory('${s.id}')"><button class="ring">${s.media_type==='video'?'▷':'🌸'}</button><small>${esc(s.profiles?.full_name||'Member')}</small></div>`).join('');
+}
+async function viewStory(id){let {data}=await sb.from('stories').select('*,profiles(full_name)').eq('id',id).single();if(data)alert((data.profiles?.full_name||'Member')+'\\n'+(data.body||'')+(data.media_url?'\\n'+data.media_url:''))}
+async function likePost(id){if(!user)return showAuth();let {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(error&&error.code!=='23505')toast(error.message);else toast('Liked')}
+async function commentPost(id){if(!user)return showAuth();let body=prompt('Write your comment');if(!body)return;let {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body});toast(error?error.message:'Comment added')}
+async function loadProfile(){
+ if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data)return;
+ $('profileName').textContent=data.full_name||'Member';$('profileHandle').textContent='@'+(data.username||'member')+' · Member';$('profileBio').textContent=data.bio||'Ilm • Adab • Ikhlas';
+ const avatar=data.avatar_url?await mediaUrl(data.avatar_url):'';$('profileAvatar').innerHTML=avatar?`<img src="${esc(avatar)}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:'👤';
+ let {count}=await sb.from('posts').select('*',{count:'exact',head:true}).eq('user_id',user.id);$('postCount').textContent=count||0;$('myPosts').innerHTML='<p class="hint">Your published posts appear in the Home feed.</p>';
+}
+function editProfile(){if(!user)return showAuth();$('editName').value=$('profileName').textContent;$('editUsername').value=$('profileHandle').textContent.split(' ')[0].replace('@','');$('editBio').value=$('profileBio').textContent;openModal('editModal')}
+async function saveProfile(){
+ if(!user)return showAuth();let patch={full_name:$('editName').value.trim(),username:$('editUsername').value.trim(),bio:$('editBio').value.trim()};
+ const file=$('avatarFile').files[0];if(file){try{if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Profile photo must be JPG, PNG or WEBP.');patch.avatar_url=await uploadCommunityFile(file,'avatars');}catch(e){return toast(e.message);}}
+ let {error}=await sb.from('profiles').update(patch).eq('id',user.id);toast(error?error.message:'Profile saved');if(!error){closeModal('editModal');$('avatarFile').value='';await loadProfile();}
+}
+function profileTab(id,b){['myPosts','myPhotos','saved'].forEach(x=>$(x).style.display=x===id?'block':'none');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No other members yet.</p>'}
+async function openChat(id,name){currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';$('chatName').textContent=name;await loadMessages()}
+function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null}
+async function loadMessages(){if(!currentChat)return;let {data,error}=await sb.from('messages').select('*').or(`and(sender_id.eq.${user.id},receiver_id.eq.${currentChat}),and(sender_id.eq.${currentChat},receiver_id.eq.${user.id})`).order('created_at');if(error)return $('chatBody').textContent=error.message;$('chatBody').innerHTML=(data||[]).map(m=>`<div class="bubble ${m.sender_id===user.id?'me':''}">${esc(m.body)}</div>`).join('');$('chatBody').scrollTop=$('chatBody').scrollHeight}
+async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function ago(t){let m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h'}
+if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(user){await ensureProfile();loadProfile();loadContacts()}loadFeed()});sb.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;if(user){ensureProfile().then(()=>{loadProfile();loadFeed();loadContacts()})}})}else loadFeed();
+
+// Phase 2: approval workflow, admin moderation, richer story/reel rendering.
+// Private Storage helpers: database stores object paths, never expiring signed URLs.
+const MEDIA_BUCKET='community-media';
+function mediaObjectPath(value){
+  if(!value)return null;
+  if(!/^https?:\/\//i.test(value))return value;
+  const marker='/storage/v1/object/public/'+MEDIA_BUCKET+'/';
+  const signedMarker='/storage/v1/object/sign/'+MEDIA_BUCKET+'/';
+  const i=value.indexOf(marker);if(i>=0)return decodeURIComponent(value.slice(i+marker.length).split('?')[0]);
+  const j=value.indexOf(signedMarker);if(j>=0)return decodeURIComponent(value.slice(j+signedMarker.length).split('?')[0]);
+  return null;
+}
+async function mediaUrl(value){
+  const path=mediaObjectPath(value);if(!path)return value||'';
+  const {data,error}=await sb.storage.from(MEDIA_BUCKET).createSignedUrl(path,3600);
+  if(error){console.warn('Could not create media URL:',error.message);return '';}
+  return data.signedUrl;
+}
+async function uploadCommunityFile(file,folder){
+  const allowed=['image/jpeg','image/png','image/webp','video/mp4'];
+  if(!allowed.includes(file.type))throw new Error('Only JPG, PNG, WEBP images and MP4 videos are allowed.');
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path=user.id+'/'+folder+'/'+Date.now()+'_'+safeName;
+  const {error}=await sb.storage.from(MEDIA_BUCKET).upload(path,file,{upsert:false,contentType:file.type});
+  if(error)throw error;return path;
+}
+async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data){await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7),approval_status:'pending'});}}
+async function membershipState(){if(!user||!sb)return {approved:false,admin:false};let [{data:p},{data:a}]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle()]);let admin=!!a,approved=admin||p?.approval_status==='approved';$('adminPanel').style.display=admin?'block':'none';if(admin)loadPendingMembers();if(!approved)toast('Your account is awaiting admin approval.');return {approved,admin}}
+async function publish(){
+ if(!sb||!user)return $('composeStatus').textContent='Sign in first.';
+ let state=await membershipState();if(!state.approved)return $('composeStatus').textContent='Your account is awaiting admin approval.';
+ let text=$('postText').value.trim(),file=$('mediaFile').files[0];
+ if(!text&&!file)return $('composeStatus').textContent='Write something or select media.';
+ $('composeStatus').textContent='Uploading…';let media_url=null,media_type=null;
+ try{if(file){media_url=await uploadCommunityFile(file,composeKind==='story'?'stories':'posts');media_type=file.type.startsWith('video/')?'video':'image';}}catch(e){$('composeStatus').textContent=e.message;return;}
+ let table=composeKind==='story'?'stories':'posts';let row={user_id:user.id,body:text,media_url,media_type};
+ if(composeKind==='story')row.expires_at=new Date(Date.now()+86400000).toISOString();
+ let {error}=await sb.from(table).insert(row);$('composeStatus').textContent=error?error.message:'Published.';
+ if(!error){closeModal('composeModal');$('postText').value='';$('mediaFile').value='';await loadFeed();}
+}
+async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let state=await membershipState();if(!state.approved)return toast('Account approval is required for messaging.');let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
+async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let state=await membershipState();if(!state.approved){$('contacts').innerHTML='<p class="hint">Your registration is waiting for admin approval. Messaging will unlock after approval.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username').eq('approval_status','approved').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No approved members yet.</p>'}
+async function loadPendingMembers(){if(!user)return;let {data,error}=await sb.from('profiles').select('id,full_name,username,created_at').eq('approval_status','pending').order('created_at');if(error){$('pendingMembers').textContent=error.message;return}$('pendingMembers').innerHTML=(data||[]).map(m=>`<div class="contact"><div class="who"><b>${esc(m.full_name||'Member')}</b><div class="muted">@${esc(m.username||'member')}</div></div><button class="primary" onclick="approveMember('${m.id}')">Approve</button><button class="field" style="width:auto" onclick="rejectMember('${m.id}')">Reject</button></div>`).join('')||'No pending registrations.'}
+async function approveMember(id){let {error}=await sb.from('profiles').update({approval_status:'approved'}).eq('id',id);toast(error?error.message:'Member approved');loadPendingMembers()}
+async function rejectMember(id){if(!confirm('Reject and remove this registration?'))return;let {error}=await sb.from('profiles').update({approval_status:'rejected'}).eq('id',id);toast(error?error.message:'Registration rejected');loadPendingMembers()}
+async function viewStory(id){
+ let {data,error}=await sb.from('stories').select('*,profiles(full_name)').eq('id',id).single();if(error)return toast(error.message);
+ $('storyCaption').textContent=data.profiles?.full_name||'Member';let c=$('storyContent');c.innerHTML='';
+ if(data.media_url){let url=await mediaUrl(data.media_url);if(!url)return toast('Media is unavailable or access is not permitted.');
+ if(data.media_type==='video'){let v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=true;v.playsInline=true;v.style='max-width:100%;max-height:55vh';c.append(v);}
+ else{let im=document.createElement('img');im.src=url;im.style='max-width:100%;max-height:55vh;object-fit:contain';c.append(im);}}else c.textContent=data.body||'🌸';openModal('storyViewer');
+}
+async function loadReels(){
+ if(!sb){$('reelFeed').innerHTML='<div class="panel hint">Video reels from members will appear here after Supabase is connected.</div>';return;}
+ let {data,error}=await sb.from('posts').select('*,profiles(full_name)').eq('media_type','video').order('created_at',{ascending:false}).limit(30);
+ if(error){$('reelFeed').textContent=error.message;return;}
+ const cards=await Promise.all((data||[]).map(async v=>{const url=await mediaUrl(v.media_url);return `<div class="post" style="background:#102e21;color:white">${url?`<video src="${esc(url)}" controls playsinline style="width:100%;max-height:70vh;object-fit:contain;background:#000;border-radius:10px"></video>`:'<p class="hint">Video unavailable</p>'}<b>${esc(v.profiles?.full_name||'Member')}</b><p>${esc(v.body||'')}</p></div>`;}));
+ $('reelFeed').innerHTML=cards.join('')||'<p class="hint">No reels yet. Upload a video to share the first one.</p>';
+}
+const oldGo=go;go=function(p,b){oldGo(p,b);if(p==='reels')loadReels();if(p==='profile'&&user)membershipState()};
+</script></body></html>
