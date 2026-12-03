@@ -103,7 +103,7 @@ object CommunityRepository {
             else -> "mp4"
         }
         val path = "$userId/$folder/${java.util.UUID.randomUUID()}.$extension"
-        client.storage.from("community-media").upload(path, file) { upsert = false }
+        client.storage.from("community-media").upload(path, file.readBytes()) { upsert = false }
         return path
     }
 
