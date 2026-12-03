@@ -838,9 +838,9 @@ async function openFollowerSharePicker(){
   box.append(close,title,search,list,external);modal.appendChild(box);modal.addEventListener('click',e=>{if(e.target===modal)closeModal('followerShareModal')});document.body.appendChild(modal);
  }
  openModal('followerShareModal');$('shareFollowerRows').textContent='Loading followers…';
- const {data,error}=await sb.from('follows').select('following_id').eq('follower_id',user.id).order('created_at',{ascending:false}).limit(200);
+ const {data,error}=await sb.from('follows').select('follower_id').eq('following_id',user.id).order('created_at',{ascending:false}).limit(200);
  if(error){$('shareFollowerRows').textContent='Could not load followers: '+error.message;return;}
- const ids=(data||[]).map(x=>x.following_id);
+ const ids=(data||[]).map(x=>x.follower_id);
  if(!ids.length){shareFollowerRows=[];$('shareFollowerRows').innerHTML='<p class="hint">You do not follow anyone yet. Follow members to share posts and Reels with them.</p>';return;}
  const p=await sb.from('profiles').select('id,full_name,username,avatar_url').in('id',ids);
  if(p.error){$('shareFollowerRows').textContent='Could not load follower profiles: '+p.error.message;return;}
