@@ -12,34 +12,210 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.jamiatussalehat.app.data.CommunityPost
+import com.jamiatussalehat.app.data.CommunityRepository
+import com.jamiatussalehat.app.data.MemberProfile
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { JamiatusTheme { JamiatusSalehatApp() } }
+        setContent { JamiatusTheme { JamiatusRoot() } }
+    }
+}
+
+@Composable
+private fun JamiatusRoot() {
+    val scope = rememberCoroutineScope()
+    var userId by remember { mutableStateOf<String?>(null) }
+    var profile by remember { mutableStateOf<MemberProfile?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    suspend fun loadMember(id: String) {
+        userId = id
+        profile = CommunityRepository.getProfile(id)
+        if (profile == null) {
+            CommunityRepository.ensureProfile(id, "Member")
+            profile = CommunityRepository.getProfile(id)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        try {
+            val id = CommunityRepository.currentUserId()
+            if (id != null) loadMember(id)
+        } catch (e: Exception) {
+            error = e.message ?: "Could not restore your session."
+        } finally {
+            loading = false
+        }
+    }
+
+    if (loading) {
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            CircularProgressIndicator()
+            Text("Jamiatus Salehat")
+        }
+    } else if (userId == null) {
+        AuthScreen(
+            onSignIn = { email, password ->
+                scope.launch {
+                    loading = true
+                    error = null
+                    try {
+                        CommunityRepository.signIn(email, password)
+                        val id = CommunityRepository.currentUserId()
+                        if (id == null) error = "Sign-in complete nahi hua. Email verification check karein."
+                        else loadMember(id)
+                    } catch (e: Exception) {
+                        error = e.message ?: "Sign-in failed."
+                    } finally { loading = false }
+                }
+            },
+            onSignUp = { name, email, password ->
+                scope.launch {
+                    loading = true
+                    error = null
+                    try {
+                        val active = CommunityRepository.signUp(name, email, password)
+                        val id = CommunityRepository.currentUserId()
+                        if (active && id != null) loadMember(id)
+                        else error = "Account create ho gaya. Email verify karke phir sign in karein."
+                    } catch (e: Exception) {
+                        error = e.message ?: "Account create nahi hua."
+                    } finally { loading = false }
+                }
+            },
+            loading = loading,
+            error = error
+        )
+    } else {
+        val currentProfile = profile
+        if (currentProfile?.approvalStatus != "approved") {
+            PendingApprovalScreen(
+                name = currentProfile?.fullName ?: "Member",
+                status = currentProfile?.approvalStatus ?: "pending",
+                onSignOut = {
+                    scope.launch {
+                        CommunityRepository.signOut()
+                        userId = null
+                        profile = null
+                    }
+                }
+            )
+        } else {
+            CommunityApp(
+                profile = currentProfile,
+                onSignOut = {
+                    scope.launch {
+                        CommunityRepository.signOut()
+                        userId = null
+                        profile = null
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthScreen(
+    onSignIn: (String, String) -> Unit,
+    onSignUp: (String, String, String) -> Unit,
+    loading: Boolean,
+    error: String?
+) {
+    var isRegister by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("جامعۃ الصالحات", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+        Text("Jamiatus Salehat", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.size(8.dp))
+        Text(if (isRegister) "Create your member account" else "Sign in to your account", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(22.dp))
+        if (isRegister) {
+            OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Full name") }, singleLine = true)
+            Spacer(Modifier.size(10.dp))
+        }
+        OutlinedTextField(email, { email = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email address") }, singleLine = true)
+        Spacer(Modifier.size(10.dp))
+        OutlinedTextField(password, { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
+        Spacer(Modifier.size(16.dp))
+        Button(
+            onClick = { if (isRegister) onSignUp(name, email, password) else onSignIn(email, password) },
+            enabled = !loading && email.isNotBlank() && password.length >= 8 && (!isRegister || name.isNotBlank()),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+            else Text(if (isRegister) "Create account" else "Sign in")
+        }
+        TextButton(onClick = { isRegister = !isRegister }) {
+            Text(if (isRegister) "Already registered? Sign in" else "New member? Create account")
+        }
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text("New accounts require administrator approval before community access.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun PendingApprovalScreen(name: String, status: String, onSignOut: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Assalamu Alaikum, $name", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.size(12.dp))
+        Text(
+            if (status == "rejected") "Your membership request was not approved. Please contact the administrator."
+            else "Your account is waiting for administrator approval. You can sign in again later; your account is safe.",
+            style = MaterialTheme.typography.bodyLarge
+        )
+        Spacer(Modifier.size(18.dp))
+        TextButton(onClick = onSignOut) { Text("Sign out") }
     }
 }
 
@@ -47,7 +223,7 @@ private data class TabItem(val label: String, val icon: androidx.compose.ui.grap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun JamiatusSalehatApp() {
+private fun CommunityApp(profile: MemberProfile, onSignOut: () -> Unit) {
     val tabs = listOf(
         TabItem("Home", Icons.Default.Home),
         TabItem("Reels", Icons.Default.VideoLibrary),
@@ -55,82 +231,83 @@ private fun JamiatusSalehatApp() {
         TabItem("Profile", Icons.Default.PersonOutline)
     )
     var selectedTab by remember { mutableIntStateOf(0) }
-
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Scaffold(
-                topBar = {
-                    TopAppBar(title = {
-                        Text("Jamiatus Salehat", fontWeight = FontWeight.SemiBold)
-                    })
-                },
-                bottomBar = {
-                    NavigationBar {
-                        tabs.forEachIndexed { index, tab ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = { selectedTab = index },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) }
-                            )
-                        }
-                    }
-                }
-            ) { padding ->
-                when (selectedTab) {
-                    0 -> HomeScreen(Modifier.padding(padding))
-                    1 -> PlaceholderScreen("Reels", "Short videos from the approved community will appear here.")
-                    2 -> PlaceholderScreen("Messages", "Your private conversations will appear here.")
-                    else -> PlaceholderScreen("Profile", "Your profile and account settings will appear here.")
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Jamiatus Salehat", fontWeight = FontWeight.SemiBold) }) },
+        bottomBar = {
+            NavigationBar {
+                tabs.forEachIndexed { index, tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) }
+                    )
                 }
             }
         }
+    ) { padding ->
+        when (selectedTab) {
+            0 -> FeedScreen(Modifier.padding(padding))
+            1 -> PlaceholderScreen("Reels", "Native video feed integration is the next module.")
+            2 -> PlaceholderScreen("Messages", "Private chat integration is the next module.")
+            else -> ProfileScreen(profile, onSignOut, Modifier.padding(padding))
+        }
+    }
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Column(modifier = Modifier.padding(top = 22.dp)) {
-                Text("Assalamu Alaikum", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Jamiatus Salehat community",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+private fun FeedScreen(modifier: Modifier = Modifier) {
+    val posts = remember { mutableStateListOf<CommunityPost>() }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            posts.clear()
+            posts.addAll(CommunityRepository.getFeed())
+        } catch (e: Exception) {
+            error = e.message ?: "Could not load feed."
+        } finally { loading = false }
+    }
+    if (loading) {
+        Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+    } else if (error != null) {
+        Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center) {
+            Text("Feed load nahi hua", style = MaterialTheme.typography.titleLarge)
+            Text(error!!, color = MaterialTheme.colorScheme.error)
         }
-        item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Your community, in one place", fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.size(5.dp))
-                        Text(
-                            "A native Android experience is being built.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+    } else if (posts.isEmpty()) {
+        Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("No posts yet", style = MaterialTheme.typography.titleLarge)
+            Text("Community posts yahan dikhengi.")
+        }
+    } else {
+        LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(posts, key = { it.id }) { post ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Community member", fontWeight = FontWeight.SemiBold)
+                        if (!post.body.isNullOrBlank()) {
+                            Spacer(Modifier.size(6.dp))
+                            Text(post.body)
+                        }
+                        if (!post.mediaUrl.isNullOrBlank()) {
+                            Spacer(Modifier.size(8.dp))
+                            Text("Media attached: " + (post.mediaType ?: "file"), color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
         }
-        item {
-            Text("Community feed", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(
-                "Feed connection is not enabled in this foundation build. Existing website and database remain unchanged.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(profile: MemberProfile, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+        Text(profile.fullName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("@${profile.username ?: "member"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(20.dp))
+        Button(onClick = onSignOut) { Text("Sign out") }
     }
 }
 
