@@ -1,6 +1,13 @@
 package com.jamiatussalehat.app
 
 import android.os.Bundle
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +58,9 @@ import com.jamiatussalehat.app.data.CommunityPost
 import com.jamiatussalehat.app.data.CommunityRepository
 import com.jamiatussalehat.app.data.MemberProfile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -265,7 +275,20 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
     var storyDraft by remember { mutableStateOf("") }
     var publishing by remember { mutableStateOf(false) }
     var stories by remember { mutableStateOf(0) }
+    var selectedPostMedia by remember { mutableStateOf<Uri?>(null) }
+    var selectedStoryMedia by remember { mutableStateOf<Uri?>(null) }
+    var postMediaName by remember { mutableStateOf<String?>(null) }
+    var storyMediaName by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val postPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        selectedPostMedia = uri
+        postMediaName = uri?.lastPathSegment
+    }
+    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        selectedStoryMedia = uri
+        storyMediaName = uri?.lastPathSegment
+    }
     LaunchedEffect(Unit) {
         try {
             posts.clear()
@@ -291,13 +314,25 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                         Text("Stories · $stories active", fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.size(8.dp))
                         OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Share a post") })
+                        TextButton(onClick = {
+                            postPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                        }) { Text(postMediaName?.let { "Selected: $it" } ?: "Choose photo or video") }
                         Button(
                             onClick = {
                                 scope.launch {
                                     publishing = true
                                     try {
-                                        CommunityRepository.publishPost(userId, draft)
+                                        val media = selectedPostMedia?.let { uri ->
+                                            val (file, mime) = withContext(Dispatchers.IO) { copyPickedMedia(context, uri) }
+                                            try {
+                                                val path = CommunityRepository.uploadCommunityMedia(userId, file, mime, "posts")
+                                                path to if (mime.startsWith("video/")) "video" else "image"
+                                            } finally { file.delete() }
+                                        }
+                                        CommunityRepository.publishPostWithMedia(userId, draft, media?.first, media?.second)
                                         draft = ""
+                                        selectedPostMedia = null
+                                        postMediaName = null
                                         posts.clear()
                                         posts.addAll(CommunityRepository.getFeed())
                                     } catch (e: Exception) { error = e.message }
@@ -308,6 +343,9 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                         ) { Text(if (publishing) "Publishing…" else "Publish post") }
                         Spacer(Modifier.size(8.dp))
                         OutlinedTextField(storyDraft, { storyDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a 24-hour story") })
+                        TextButton(onClick = {
+                            storyPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                        }) { Text(storyMediaName?.let { "Selected: $it" } ?: "Choose story photo or video") }
                         TextButton(onClick = {
                             scope.launch {
                                 try {
@@ -337,6 +375,49 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+
+private suspend fun copyPickedMedia(context: Context, uri: Uri): Pair<File, String> {
+    val resolver = context.contentResolver
+    val mime = resolver.getType(uri) ?: throw IllegalArgumentException("Could not identify this media type.")
+    require(mime in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
+        "Only JPG, PNG, WEBP images and MP4 videos are allowed."
+    }
+    resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+            if (index >= 0 && !cursor.isNull(index)) {
+                require(cursor.getLong(index) <= 100L * 1024L * 1024L) { "Media file must be 100 MB or smaller." }
+            }
+        }
+    }
+    val extension = when (mime) {
+        "image/jpeg" -> ".jpg"
+        "image/png" -> ".png"
+        "image/webp" -> ".webp"
+        else -> ".mp4"
+    }
+    val temp = File.createTempFile("jamiatus_media_", extension, context.cacheDir)
+    try {
+        resolver.openInputStream(uri)?.use { input ->
+            temp.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    require(total <= 100L * 1024L * 1024L) { "Media file must be 100 MB or smaller." }
+                    output.write(buffer, 0, read)
+                }
+            }
+        } ?: throw IllegalArgumentException("Could not open the selected media.")
+        return temp to mime
+    } catch (e: Exception) {
+        temp.delete()
+        throw e
     }
 }
 
