@@ -281,13 +281,33 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
             Text("Feed load nahi hua", style = MaterialTheme.typography.titleLarge)
             Text(error!!, color = MaterialTheme.colorScheme.error)
         }
-    } else if (posts.isEmpty()) {
-        Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("No posts yet", style = MaterialTheme.typography.titleLarge)
-            Text("Community posts yahan dikhengi.")
-        }
     } else {
         LazyColumn(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("Stories · $stories active", fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.size(8.dp))
+                        OutlinedTextField(draft, { draft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Share a post") })
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    publishing = true
+                                    try {
+                                        CommunityRepository.publishPost(userId, draft)
+                                        draft = ""
+                                        posts.clear()
+                                        posts.addAll(CommunityRepository.getFeed())
+                                    } catch (e: Exception) { error = e.message }
+                                    finally { publishing = false }
+                                }
+                            },
+                            enabled = draft.isNotBlank() && !publishing
+                        ) { Text(if (publishing) "Publishing…" else "Publish post") }
+                    }
+                }
+            }
+            if (posts.isEmpty()) item { Text("No posts yet. Be the first to share.", modifier = Modifier.padding(16.dp)) }
             items(posts, key = { it.id }) { post ->
                 Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
                     Column(Modifier.padding(16.dp)) {
