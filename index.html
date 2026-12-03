@@ -178,7 +178,7 @@ async function loadActiveStoryCounts(){
  const st=activeStoryItems[activeStoryIndex];if(!st)return;
  const [likes,replies,mine]=await Promise.all([
   sb.from('story_likes').select('story_id',{count:'exact',head:true}).eq('story_id',st.id),
-  sb.from('story_replies').select('id',{count:'exact',head:true}).eq('story_id',st.id),
+  sb.from('story_replies').select('story_id',{count:'exact',head:true}).eq('story_id',st.id),
   user?sb.from('story_likes').select('story_id').eq('story_id',st.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null})
  ]);
  const el=$('storyCounts');if(el)el.textContent=(likes.error?'':(likes.count||0)+' likes')+(replies.error?'':' · '+(replies.count||0)+' replies');
@@ -217,7 +217,7 @@ async function renderActiveStory(){
 }
 async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
 
-async function viewStory(id){return openStoryGroup(activeStoryItems.find(x=>x.id===id)?.user_id||'');}
+async function viewStory(id){const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(error)return toast(error.message);activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();}
 async function likePost(id){if(!user)return showAuth();let {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(error&&error.code!=='23505')toast(error.message);else toast('Liked')}
 async function commentPost(id){if(!user)return showAuth();let body=prompt('Write your comment');if(!body)return;let {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body});toast(error?error.message:'Comment added')}
 async function loadProfile(){
