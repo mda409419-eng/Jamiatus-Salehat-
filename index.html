@@ -295,7 +295,7 @@ async function uploadCommunityFile(file,folder){
   if(error)throw error;return path;
 }
 async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data){await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7),approval_status:'pending'});}}
-async function membershipState(){if(!user||!sb)return {approved:false,admin:false};let [{data:p},{data:a}]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle()]);let admin=!!a,approved=admin||p?.approval_status==='approved';$('adminPanel').style.display=admin?'block':'none';if(admin)loadPendingMembers();if(!approved)toast('Your account is awaiting admin approval.');return {approved,admin}}
+async function membershipState(){if(!user||!sb)return {approved:false,admin:false};let [{data:p},{data:a}]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle()]);let admin=!!a,approved=admin||p?.approval_status==='approved';$('adminPanel').style.display=admin?'block':'none';if(admin)loadPendingMembers();if(!approved)toast('Your account is awaiting admin approval.');return {approved,admin}}
 async function publish(){
  if(!sb||!user)return $('composeStatus').textContent='Sign in first.';
  let state=await membershipState();if(!state.approved)return $('composeStatus').textContent='Your account is awaiting admin approval.';
@@ -347,7 +347,7 @@ async function loadAdminMessages(){
  const panel=$('adminMessages');if(!panel)return;
  if(!user||!sb){panel.textContent='Sign in as an administrator first.';return;}
  panel.textContent='Checking administrator access…';
- const {data:admin,error:adminError}=await sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ const {data:admin,error:adminError}=await sb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
  if(adminError||!admin){panel.textContent='Access denied. Administrator account required.';return;}
  panel.textContent='Loading recent messages…';
  const {data,error}=await sb.from('messages').select('id,body,created_at,sender_id,receiver_id,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(100);
@@ -359,7 +359,7 @@ async function loadAdminMessages(){
 /* Admin moderation centre: all actions require the existing server-side admin RLS checks. */
 async function verifyAdmin(){
  if(!user||!sb)return false;
- const {data,error}=await sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ const {data,error}=await sb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle();
  return !error&&!!data;
 }
 async function loadAdminDashboard(){
