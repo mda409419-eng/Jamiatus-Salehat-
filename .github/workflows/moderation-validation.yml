@@ -30,8 +30,8 @@ jobs:
           from pathlib import Path
 
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\\b([^>]*)>(.*?)</script\\s*>", html, flags=re.I | re.S)
-          inline = [body for attrs, body in scripts if not re.search(r"\\bsrc\\s*=", attrs, flags=re.I)]
+          scripts = re.findall(r"<script([^>]*)>(.*?)</script>", html, flags=re.I | re.S)
+          inline = [body for attrs, body in scripts if "src=" not in attrs.lower()]
           if not inline:
               raise SystemExit("No inline JavaScript blocks were found")
           for index, body in enumerate(inline):
