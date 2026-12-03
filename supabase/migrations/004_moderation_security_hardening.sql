@@ -222,7 +222,7 @@ begin
   );
   return new;
 end;
-$;
+$$;
 drop trigger if exists audit_admin_ban_change on public.admin_bans;
 create trigger audit_admin_ban_change
 after insert or update on public.admin_bans
