@@ -281,19 +281,19 @@ async function loadProfile(){
  await getFollowCounts(user.id);
 }
 async function loadNotifications(){
- const host=$('alerts');if(!user||!sb){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Sign in to view activity on your posts.</p>';return;}
- host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Loading your post activity…</p>';
- const {data:posts,error}=await sb.from('posts').select('id,body').eq('user_id',user.id).limit(100);
- if(error){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">'+esc(error.message)+'</p>';return;}
+ const host=$('alerts');if(!user||!sb){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Sign in to view activity.</p>';return;}
+ host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Loading activity…</p>';
+ const {data:posts,error}=await sb.from('posts').select('id').eq('user_id',user.id).limit(100);
+ if(error){host.innerHTML='<p class="hint">'+esc(error.message)+'</p>';return;}
  const ids=(posts||[]).map(p=>p.id);
- if(!ids.length){host.innerHTML='<h2 class="sect">✿ Notifications</h2><div class="panel hint">Activity on your posts will appear here.</div>';return;}
- const [likes,comments]=await Promise.all([
-  sb.from('post_likes').select('created_at,post_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50),
-  sb.from('post_comments').select('created_at,post_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50)
- ]);
- if(likes.error||comments.error){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Activity could not be loaded. Check Supabase read policies for likes and comments.</p>';return;}
- const items=[...(likes.data||[]).map(x=>({...x,kind:'liked'})),...(comments.data||[]).map(x=>({...x,kind:'commented'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- host.innerHTML='<h2 class="sect">✿ Notifications</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.profiles?.full_name||'A member')+'</b> '+x.kind+' on your post'+(x.kind==='commented'?': '+esc(x.body||''):'')+'<div class="muted">'+ago(x.created_at)+'</div></div>').join('')||'<div class="panel hint">No activity on your posts yet.</div>');
+ const requests=[sb.from('follows').select('created_at,follower:profiles!follows_follower_id_fkey(full_name,username)').eq('following_id',user.id).order('created_at',{ascending:false}).limit(50)];
+ if(ids.length){requests.push(sb.from('post_likes').select('created_at,post_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50));requests.push(sb.from('post_comments').select('created_at,post_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50));}
+ const results=await Promise.all(requests),follows=results[0];
+ if(follows.error){host.innerHTML='<p class="hint">Could not load follower notifications: '+esc(follows.error.message)+'</p>';return;}
+ const items=(follows.data||[]).map(x=>({created_at:x.created_at,kind:'followed you',name:x.follower?.full_name||x.follower?.username||'A member'}));
+ if(ids.length){const likes=results[1],comments=results[2];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity. Check likes/comments read policies.</p>';return;}items.push(...(likes.data||[]).map(x=>({...x,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));}
+ items.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ host.innerHTML='<h2 class="sect">✿ Notifications</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.name)+'</b> '+x.kind+(x.body?': '+esc(x.body):'')+'<div class="muted">'+ago(x.created_at)+'</div></div>').join('')||'<div class="panel hint">No activity yet. New followers, likes and comments will appear here.</div>');
 }
 async function loadContacts(){
  if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return;}
