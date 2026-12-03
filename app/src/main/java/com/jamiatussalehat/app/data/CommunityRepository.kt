@@ -1,0 +1,85 @@
+package com.jamiatussalehat.app.data
+
+import io.github.jan.supabase.auth.providers.Email
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class MemberProfile(
+    val id: String,
+    @SerialName("full_name") val fullName: String,
+    val username: String? = null,
+    @SerialName("approval_status") val approvalStatus: String = "pending"
+)
+
+@Serializable
+data class NewMemberProfile(
+    val id: String,
+    @SerialName("full_name") val fullName: String,
+    val username: String,
+    @SerialName("approval_status") val approvalStatus: String = "pending"
+)
+
+@Serializable
+data class CommunityPost(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val body: String? = null,
+    @SerialName("media_url") val mediaUrl: String? = null,
+    @SerialName("media_type") val mediaType: String? = null,
+    @SerialName("created_at") val createdAt: String? = null
+)
+
+object CommunityRepository {
+    private val client get() = SupabaseProvider.client
+
+    suspend fun signIn(email: String, password: String) {
+        client.auth.signInWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+    }
+
+    suspend fun signUp(fullName: String, email: String, password: String): Boolean {
+        client.auth.signUpWith(Email) {
+            this.email = email.trim()
+            this.password = password
+        }
+        val id = client.auth.currentSessionOrNull()?.user?.id ?: return false
+        ensureProfile(id, fullName)
+        return true
+    }
+
+    suspend fun currentUserId(): String? =
+        client.auth.currentSessionOrNull()?.user?.id
+
+    suspend fun signOut() {
+        client.auth.signOut()
+    }
+
+    suspend fun ensureProfile(userId: String, fullName: String) {
+        val existing = client.from("profiles")
+            .select { filter { eq("id", userId) } }
+            .decodeList<MemberProfile>()
+            .firstOrNull()
+        if (existing == null) {
+            val safeUsername = "member_" + userId.replace("-", "").take(12)
+            client.from("profiles").insert(
+                NewMemberProfile(
+                    id = userId,
+                    fullName = fullName.trim().ifBlank { "Member" },
+                    username = safeUsername
+                )
+            )
+        }
+    }
+
+    suspend fun getProfile(userId: String): MemberProfile? =
+        client.from("profiles")
+            .select { filter { eq("id", userId) } }
+            .decodeList<MemberProfile>()
+            .firstOrNull()
+
+    suspend fun getFeed(): List<CommunityPost> =
+        client.from("posts").select().decodeList<CommunityPost>()
+}
