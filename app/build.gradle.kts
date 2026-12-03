@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.jamiatussalehat.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.jamiatussalehat.app"
@@ -24,6 +24,17 @@ android {
         buildConfig = true
     }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+
+    // Keep transitive AndroidX dependencies compatible with AGP 8.13 / API 36.
+    configurations.configureEach {
+        resolutionStrategy.force(
+            "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7",
+            "androidx.lifecycle:lifecycle-runtime-compose:2.8.7",
+            "androidx.browser:browser:1.8.0",
+            "co.touchlab:kermit-android:2.1.0",
+            "co.touchlab:kermit-core-android:2.1.0"
+        )
+    }
 }
 
 dependencies {
