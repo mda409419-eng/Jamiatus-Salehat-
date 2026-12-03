@@ -1058,13 +1058,20 @@ async function blockMember(id){
 async function unblockMember(id){
  if(!user)return showAuth();
  const {error}=await sb.from('user_blocks').delete().eq('blocker_id',user.id).eq('blocked_id',id);
- toast(error?'Unblock failed: '+error.message:'Member unblocked. Messaging and interactions are restored.');
+ if(error){toast('Unblock failed: '+error.message);return;}
+ toast('Member unblocked. Messaging and interactions are restored.');
+ for(const targetId of ['chatBlockedList','memberBlockedList','myBlockedMembers']){
+  const host=$(targetId);
+  if(host&&(targetId!=='chatBlockedList'||host.style.display!=='none'))await showBlockedMembers(targetId);
+ }
 }
 async function showBlockedMembers(targetId){
  if(!user)return showAuth();const host=$(targetId);if(!host)return;
+ if(targetId==='chatBlockedList')host.style.display='block';
  const {data,error}=await sb.from('user_blocks').select('blocked_id,profiles:profiles!user_blocks_blocked_id_fkey(full_name,username)').eq('blocker_id',user.id).order('created_at',{ascending:false});
  if(error){host.textContent='Blocked list unavailable: '+error.message;return;}
- host.innerHTML='<div class="panel"><b>Blocked members</b>'+((data||[]).map(x=>'<div class="contact"><div class="who"><b>'+esc(x.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(x.profiles?.username||'member')+'</div></div><button class="primary" onclick="unblockMember(\''+x.blocked_id+'\')">Unblock</button></div>').join('')||'<p class="hint">No blocked members.</p>')+'</div>';
+ const close=targetId==='chatBlockedList'?'<button class="field" onclick="this.parentElement.style.display=\\'none\\'">Close</button>':'';
+ host.innerHTML=close+'<div class="panel"><b>Blocked members</b>'+((data||[]).map(x=>'<div class="contact"><div class="who"><b>'+esc(x.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(x.profiles?.username||'member')+'</div></div><button class="primary" onclick="unblockMember(\\''+x.blocked_id+'\\')">Unblock</button></div>').join('')||'<p class="hint">No blocked members.</p>')+'</div>';
 }
 async function unbanMember(id){
  if(!await verifyAdmin())return toast('Access denied');
