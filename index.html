@@ -616,6 +616,8 @@ async function loadContacts(){
  $('contacts').innerHTML=html+(rows.length||fresh.length?'':'<p class="hint">No chats found.</p>');await refreshMessageBadge();
 }
 async function openChat(id,name){
+ if(!user)return showAuth();
+ go('messages');
  currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';
  const {data:p}=await sb.from('profiles').select('id,full_name,username,avatar_url').eq('id',id).maybeSingle();
  const displayName=p?.full_name||name||'Member';$('chatName').textContent=displayName;
