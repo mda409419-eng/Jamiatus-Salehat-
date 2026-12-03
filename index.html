@@ -455,13 +455,17 @@ async function loadNotifications(){
  }
  if(storyIds.length){
   const [storyLikes,storyReplies]=await Promise.all([
-   sb.from('story_likes').select('story_id,user_id,created_at,profiles:profiles!story_likes_user_id_fkey(full_name,username)').in('story_id',storyIds).neq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
-   sb.from('story_replies').select('id,story_id,user_id,body,created_at,profiles:profiles!story_replies_user_id_fkey(full_name,username)').in('story_id',storyIds).neq('user_id',user.id).order('created_at',{ascending:false}).limit(100)
+   sb.from('story_likes').select('story_id,user_id,created_at').in('story_id',storyIds).neq('user_id',user.id).order('created_at',{ascending:false}).limit(100),
+   sb.from('story_replies').select('id,story_id,user_id,body,created_at').in('story_id',storyIds).neq('user_id',user.id).order('created_at',{ascending:false}).limit(100)
   ]);
   if(storyLikes.error)console.warn('Story like notifications:',storyLikes.error.message);
-  else (storyLikes.data||[]).forEach(x=>items.push({key:'story-like:'+x.story_id+':'+x.user_id,created_at:x.created_at,kind:'liked your story',name:x.profiles?.full_name||x.profiles?.username||'A member',actorId:x.user_id}));
   if(storyReplies.error)console.warn('Story reply notifications:',storyReplies.error.message);
-  else (storyReplies.data||[]).forEach(x=>items.push({key:'story-reply:'+x.id,created_at:x.created_at,kind:'replied to your story',name:x.profiles?.full_name||x.profiles?.username||'A member',actorId:x.user_id,body:x.body,messageId:x.id}));
+  const activityRows=[...(storyLikes.data||[]),...(storyReplies.data||[])];
+  const actorIds=[...new Set(activityRows.map(x=>x.user_id).filter(Boolean))];
+  let actorProfiles=new Map();
+  if(actorIds.length){const pr=await sb.from('profiles').select('id,full_name,username').in('id',actorIds);if(!pr.error)actorProfiles=new Map((pr.data||[]).map(p=>[p.id,p]));}
+  if(!storyLikes.error)(storyLikes.data||[]).forEach(x=>{const p=actorProfiles.get(x.user_id);items.push({key:'story-like:'+x.story_id+':'+x.user_id,created_at:x.created_at,kind:'liked your story',name:p?.full_name||p?.username||'A member',actorId:x.user_id});});
+  if(!storyReplies.error)(storyReplies.data||[]).forEach(x=>{const p=actorProfiles.get(x.user_id);items.push({key:'story-reply:'+x.id,created_at:x.created_at,kind:'replied to your story',name:p?.full_name||p?.username||'A member',actorId:x.user_id,body:x.body,messageId:x.id});});
  }
  items.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
  const readResult=await sb.from('notification_reads').select('notification_key').eq('user_id',user.id);
