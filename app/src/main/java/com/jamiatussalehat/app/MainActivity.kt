@@ -141,6 +141,7 @@ private fun JamiatusRoot() {
             )
         } else {
             CommunityApp(
+                userId = userId!!,
                 profile = currentProfile,
                 onSignOut = {
                     scope.launch {
@@ -223,7 +224,7 @@ private data class TabItem(val label: String, val icon: androidx.compose.ui.grap
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CommunityApp(profile: MemberProfile, onSignOut: () -> Unit) {
+private fun CommunityApp(userId: String, profile: MemberProfile, onSignOut: () -> Unit) {
     val tabs = listOf(
         TabItem("Home", Icons.Default.Home),
         TabItem("Reels", Icons.Default.VideoLibrary),
@@ -247,23 +248,28 @@ private fun CommunityApp(profile: MemberProfile, onSignOut: () -> Unit) {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> FeedScreen(Modifier.padding(padding))
-            1 -> PlaceholderScreen("Reels", "Native video feed integration is the next module.")
-            2 -> PlaceholderScreen("Messages", "Private chat integration is the next module.")
+            0 -> FeedScreen(userId, Modifier.padding(padding))
+            1 -> ReelsScreen(Modifier.padding(padding))
+            2 -> MessagesScreen(userId, Modifier.padding(padding))
             else -> ProfileScreen(profile, onSignOut, Modifier.padding(padding))
         }
     }
 }
 
 @Composable
-private fun FeedScreen(modifier: Modifier = Modifier) {
+private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
     val posts = remember { mutableStateListOf<CommunityPost>() }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf("") }
+    var publishing by remember { mutableStateOf(false) }
+    var stories by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
         try {
             posts.clear()
             posts.addAll(CommunityRepository.getFeed())
+            stories = CommunityRepository.getStories().size
         } catch (e: Exception) {
             error = e.message ?: "Could not load feed."
         } finally { loading = false }
@@ -298,6 +304,75 @@ private fun FeedScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ReelsScreen(modifier: Modifier = Modifier) {
+    val reels = remember { mutableStateListOf<CommunityPost>() }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try { reels.addAll(CommunityRepository.getFeed().filter { it.mediaType == "video" }) }
+        catch (e: Exception) { error = e.message }
+        finally { loading = false }
+    }
+    if (loading) Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+    else if (error != null) Text(error!!, modifier = modifier.padding(20.dp), color = MaterialTheme.colorScheme.error)
+    else if (reels.isEmpty()) PlaceholderScreen("Reels", "Abhi koi video reel available nahi hai.")
+    else LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(reels, key = { it.id }) { post ->
+            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
+                Text("Community Reel", fontWeight = FontWeight.SemiBold)
+                Text(post.body ?: "Video")
+                Text("Video media saved in community storage.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } }
+        }
+    }
+}
+
+@Composable
+private fun MessagesScreen(userId: String, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var members by remember { mutableStateOf<List<MemberProfile>>(emptyList()) }
+    var selected by remember { mutableStateOf<MemberProfile?>(null) }
+    var messages by remember { mutableStateOf<List<com.jamiatussalehat.app.data.CommunityMessage>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        try { members = CommunityRepository.getApprovedMembers(userId) }
+        catch (e: Exception) { error = e.message }
+        finally { loading = false }
+    }
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Text("Messages", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        if (selected == null) {
+            Text("Choose a member to start a private chat.")
+            if (loading) CircularProgressIndicator()
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(members, key = { it.id }) { member ->
+                    Card(Modifier.fillMaxWidth(), onClick = { selected = member; scope.launch { try { messages = CommunityRepository.getConversation(userId, member.id) } catch (e: Exception) { error = e.message } } }) {
+                        Text(member.fullName, Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { selected = null }) { Text("Back") }
+                Text(selected!!.fullName, fontWeight = FontWeight.Bold)
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(messages, key = { it.id }) { message ->
+                    Card(Modifier.fillMaxWidth()) { Text(message.body, Modifier.padding(12.dp)) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(draft, { draft = it }, modifier = Modifier.weight(1f), label = { Text("Message") })
+                Button(onClick = { scope.launch { val text = draft.trim(); if (text.isNotEmpty()) try { CommunityRepository.sendMessage(userId, selected!!.id, text); draft = ""; messages = CommunityRepository.getConversation(userId, selected!!.id) } catch (e: Exception) { error = e.message } } }, enabled = draft.isNotBlank()) { Text("Send") }
+            }
+        }
+        if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
     }
 }
 
