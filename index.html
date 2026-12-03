@@ -260,50 +260,52 @@ async function loadAdminMessages(){
 
 /* Phase 3: engagement, profile gallery, activity notifications and contact search. */
 async function loadFeed(){
- const feed=$('feed');
- if(!sb){feed.innerHTML='<div class="status">Supabase connection is not configured.</div>';return;}
+ const feed=$('feed');if(!sb){feed.innerHTML='<div class="status">Supabase connection is not configured.</div>';return;}
  feed.innerHTML='<div class="status">Loading posts…</div>';
- // Load stories independently so a slow feed cannot hide the story row.
- loadStories().catch(e=>{if($('stories'))$('stories').innerHTML='<p class="hint">Stories could not load: '+esc(e.message||e)+'</p>';});
+ loadStories().catch(e=>console.warn('Stories load:',e));
  try{
-  const result=await Promise.race([
-   sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(50),
-   new Promise((_,reject)=>setTimeout(()=>reject(new Error('Posts request timed out. Refresh and try again.')),15000))
-  ]);
+  const result=await sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(50);
   if(result.error){feed.innerHTML='<div class="status">Posts error: '+esc(result.error.message)+'</div>';return;}
-  const posts=result.data||[];
-  if(!posts.length){feed.innerHTML='<div class="status">No posts yet. Be the first to share something!</div>';return;}
-  feed.innerHTML=posts.map(p=>'<article class="post" id="feed-post-'+p.id+'"><div class="author"><div class="avatar">🌿</div><div class="who"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div><div class="post-media" id="post-media-'+p.id+'"></div><div class="actions"><button onclick="likePost(\''+p.id+'\')">♡ Like</button><button onclick="commentPost(\''+p.id+'\')">◯ Comment</button><button onclick="viewComments(\''+p.id+'\')">View comments</button></div><div id="comments-'+p.id+'"></div></article>').join('');
-  // Media signing is optional: text posts remain visible even if storage is slow or unavailable.
-  for(const p of posts){
-   if(!p.media_url)continue;
-   const target=$('post-media-'+p.id);if(!target)continue;
-   mediaUrl(p.media_url).then(url=>{if(!url||!$('post-media-'+p.id))return;const el=$('post-media-'+p.id);el.innerHTML=p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">';}).catch(e=>console.warn('Post media unavailable',e));
-  }
- }catch(e){
-  feed.innerHTML='<div class="status">Could not load posts: '+esc(e.message||String(e))+'</div>';
-  console.error('loadFeed failed:',e);
- }
+  const posts=result.data||[];if(!posts.length){feed.innerHTML='<div class="status">No posts yet. Be the first to share something!</div>';return;}
+  const stats=await Promise.all(posts.map(async p=>{
+   const [likes,comments,mine]=await Promise.all([
+    sb.from('post_likes').select('post_id',{count:'exact',head:true}).eq('post_id',p.id),
+    sb.from('post_comments').select('id',{count:'exact',head:true}).eq('post_id',p.id),
+    user?sb.from('post_likes').select('post_id').eq('post_id',p.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null})
+   ]);
+   return {id:p.id,likes:likes.count||0,comments:comments.count||0,liked:!!mine.data};
+  }));
+  const sm=new Map(stats.map(x=>[x.id,x]));
+  feed.innerHTML=posts.map(p=>{const st=sm.get(p.id)||{likes:0,comments:0,liked:false};return '<article class="post" id="feed-post-'+p.id+'"><div class="author"><div class="avatar">🌿</div><div class="who"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div><div class="post-media" id="post-media-'+p.id+'"></div><div class="actions" style="display:flex;gap:12px;margin-top:12px"><button id="like-btn-'+p.id+'" class="'+(st.liked?'liked':'')+'" style="font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px;'+(st.liked?'color:#dc2626;background:#fee2e2;border:1px solid #fca5a5;':'')+'" onclick="likePost(\''+p.id+'\')">'+(st.liked?'♥ Liked':'♡ Like')+'</button><button style="font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px" onclick="commentPost(\''+p.id+'\')">◯ Comment</button></div><div id="post-stats-'+p.id+'" style="font-size:13px;color:var(--muted);padding:8px 2px;border-bottom:1px solid var(--line)"><b id="like-count-'+p.id+'">'+st.likes+'</b> likes · <b id="comment-count-'+p.id+'">'+st.comments+'</b> comments</div><div id="comments-'+p.id+'" style="padding:4px 2px"></div></article>';}).join('');
+  for(const p of posts){if(p.media_url){mediaUrl(p.media_url).then(url=>{const el=$('post-media-'+p.id);if(!url||!el)return;el.innerHTML=p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">';}).catch(e=>console.warn(e));}viewComments(p.id);}
+ }catch(e){feed.innerHTML='<div class="status">Could not load posts: '+esc(e.message||String(e))+'</div>';console.error(e);}
 }
 async function likePost(id){
  if(!user)return showAuth();
+ const btn=$('like-btn-'+id),count=$('like-count-'+id);if(!btn||!count)return;
+ btn.disabled=true;
  const {data:existing,error:checkError}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();
- if(checkError)return toast('Like check failed: '+checkError.message);
- if(existing)return toast('Already liked.');
- const {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});
- if(error)return toast('Like failed: '+error.message);
- toast('Liked');await loadFeed();
+ if(checkError){btn.disabled=false;return toast('Like check failed: '+checkError.message);}
+ if(existing){
+  const {error}=await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id);
+  if(error){btn.disabled=false;return toast('Unlike failed: '+error.message);}
+  btn.textContent='♡ Like';btn.style='font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px';btn.classList.remove('liked');count.textContent=Math.max(0,Number(count.textContent)-1);
+ }else{
+  const {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});
+  if(error){btn.disabled=false;return toast('Like failed: '+error.message);}
+  btn.textContent='♥ Liked';btn.style='font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px;color:#dc2626;background:#fee2e2;border:1px solid #fca5a5;transform:scale(1.06)';btn.classList.add('liked');count.textContent=Number(count.textContent)+1;setTimeout(()=>{btn.style.transform='scale(1)'},180);
+ }
+ btn.disabled=false;
 }
-
 async function commentPost(id){
  if(!user)return showAuth();
  const state=await membershipState();if(!state.approved)return toast('Account approval is required to comment.');
  const body=prompt('Write your comment');if(!body||!body.trim())return;
  const {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body:body.trim()});
  if(error)return toast('Comment failed: '+error.message);
- toast('Comment added');await loadFeed();await viewComments(id);
+ const count=$('comment-count-'+id);if(count)count.textContent=Number(count.textContent)+1;
+ toast('Comment added');await viewComments(id);
 }
-
 async function viewComments(id){
  const target=$('comments-'+id);if(!target)return;
  target.textContent='Loading comments…';
