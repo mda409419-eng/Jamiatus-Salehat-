@@ -118,10 +118,41 @@ async function loadFeed(){
  $('feed').innerHTML=cards.join('')||'<div class="status">No posts yet. Be the first to share something!</div>';await loadStories();
 }
 async function loadStories(){
- if(!sb)return;let {data,error}=await sb.from('stories').select('*,profiles:profiles!stories_user_id_fkey(full_name)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
- if(error){$('stories').innerHTML='<p class="hint">'+esc(error.message)+'</p>';return;}
- $('stories').innerHTML='<div class="story"><button class="ring add" onclick="openComposer(\'story\')">＋</button><small>Your Story</small></div>'+(data||[]).map(s=>`<div class="story" onclick="viewStory('${s.id}')"><button class="ring">${s.media_type==='video'?'▷':'🌸'}</button><small>${esc(s.profiles?.full_name||'Member')}</small></div>`).join('');
+ if(!sb)return;
+ const box=$('stories');if(!box)return;
+ box.innerHTML='<p class="hint">Loading stories…</p>';
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,expires_at,profiles:profiles!stories_user_id_fkey(full_name)').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(100);
+ if(error){box.innerHTML='<p class="hint">Stories error: '+esc(error.message)+'</p>';return;}
+ const grouped=new Map();
+ (data||[]).forEach(st=>{if(!grouped.has(st.user_id))grouped.set(st.user_id,{user_id:st.user_id,name:st.profiles?.full_name||'Member',stories:[]});grouped.get(st.user_id).stories.push(st);});
+ box.innerHTML='<div class="story"><button class="ring add" onclick="openComposer(\'story\')">＋</button><small>Your Story</small></div>'+[...grouped.values()].map(g=>'<div class="story" onclick="openStoryGroup(\''+g.user_id+'\')"><button class="ring">'+(g.stories[0]?.media_type==='video'?'▷':'🌸')+'</button><small>'+esc(g.name)+(g.stories.length>1?' · '+g.stories.length:'')+'</small></div>').join('');
 }
+let activeStoryItems=[];
+let activeStoryIndex=0;
+async function openStoryGroup(userId){
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('user_id',userId).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true}).limit(100);
+ if(error)return toast('Stories error: '+error.message);
+ activeStoryItems=data||[];activeStoryIndex=0;
+ if(!activeStoryItems.length)return toast('No active stories.');
+ openModal('storyViewer');await renderActiveStory();
+}
+async function viewStory(id){
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();
+ if(error)return toast(error.message);
+ activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
+}
+async function renderActiveStory(){
+ const data=activeStoryItems[activeStoryIndex];if(!data)return;
+ const c=$('storyContent');c.innerHTML='';
+ if(data.media_url){
+  const url=await mediaUrl(data.media_url);if(!url){c.textContent='Media is unavailable or access is not permitted.';}
+  else if(data.media_type==='video'){const v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=true;v.playsInline=true;v.style='max-width:100%;max-height:55vh';c.append(v);}
+  else{const im=document.createElement('img');im.src=url;im.style='max-width:100%;max-height:55vh;object-fit:contain';c.append(im);}
+ }else c.textContent=data.body||'🌸';
+ $('storyCaption').innerHTML='<div>'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div style="display:flex;justify-content:space-between;gap:12px;margin-top:10px"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next</button></div>';
+}
+async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
+
 async function viewStory(id){let {data}=await sb.from('stories').select('*,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(data)alert((data.profiles?.full_name||'Member')+'\\n'+(data.body||'')+(data.media_url?'\\n'+data.media_url:''))}
 async function likePost(id){if(!user)return showAuth();let {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(error&&error.code!=='23505')toast(error.message);else toast('Liked')}
 async function commentPost(id){if(!user)return showAuth();let body=prompt('Write your comment');if(!body)return;let {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body});toast(error?error.message:'Comment added')}
@@ -200,12 +231,11 @@ async function loadPendingMembers(){if(!user)return;let {data,error}=await sb.fr
 async function approveMember(id){let {error}=await sb.from('profiles').update({approval_status:'approved'}).eq('id',id);toast(error?error.message:'Member approved');loadPendingMembers()}
 async function rejectMember(id){if(!confirm('Reject and remove this registration?'))return;let {error}=await sb.from('profiles').update({approval_status:'rejected'}).eq('id',id);toast(error?error.message:'Registration rejected');loadPendingMembers()}
 async function viewStory(id){
- let {data,error}=await sb.from('stories').select('*,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(error)return toast(error.message);
- $('storyCaption').textContent=data.profiles?.full_name||'Member';let c=$('storyContent');c.innerHTML='';
- if(data.media_url){let url=await mediaUrl(data.media_url);if(!url)return toast('Media is unavailable or access is not permitted.');
- if(data.media_type==='video'){let v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=true;v.playsInline=true;v.style='max-width:100%;max-height:55vh';c.append(v);}
- else{let im=document.createElement('img');im.src=url;im.style='max-width:100%;max-height:55vh;object-fit:contain';c.append(im);}}else c.textContent=data.body||'🌸';openModal('storyViewer');
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();
+ if(error)return toast(error.message);
+ activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
 }
+
 async function loadReels(){
  if(!sb){$('reelFeed').innerHTML='<div class="panel hint">Video reels from members will appear here after Supabase is connected.</div>';return;}
  let {data,error}=await sb.from('posts').select('*,profiles:profiles!posts_user_id_fkey(full_name)').eq('media_type','video').order('created_at',{ascending:false}).limit(30);
@@ -258,18 +288,22 @@ async function loadFeed(){
 async function likePost(id){
  if(!user)return showAuth();
  const {data:existing,error:checkError}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();
- if(checkError)return toast(checkError.message);
- if(existing)return toast('You have already liked this post.');
+ if(checkError)return toast('Like check failed: '+checkError.message);
+ if(existing)return toast('Already liked.');
  const {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});
- if(error)toast(error.message);else await loadFeed();
+ if(error)return toast('Like failed: '+error.message);
+ toast('Liked');await loadFeed();
 }
+
 async function commentPost(id){
  if(!user)return showAuth();
  const state=await membershipState();if(!state.approved)return toast('Account approval is required to comment.');
  const body=prompt('Write your comment');if(!body||!body.trim())return;
  const {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body:body.trim()});
- if(error)toast(error.message);else{toast('Comment added');await loadFeed();await viewComments(id);}
+ if(error)return toast('Comment failed: '+error.message);
+ toast('Comment added');await loadFeed();await viewComments(id);
 }
+
 async function viewComments(id){
  const target=$('comments-'+id);if(!target)return;
  target.textContent='Loading comments…';
