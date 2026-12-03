@@ -61,7 +61,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
 <button class="primary" onclick="loadAdminDashboard()">Refresh dashboard</button>
 <button class="field" style="width:auto" onclick="loadAdminReports()">Reports</button>
-<button class="field" style="width:auto" onclick="loadAdminUsers()">Members</button><button class="field" style="width:auto" onclick="loadAdminContent('posts')">Posts</button><button class="field" style="width:auto" onclick="loadAdminContent('stories')">Stories</button><button class="field" style="width:auto" onclick="loadAdminContent('post_comments')">Comments</button>
+<button class="field" style="width:auto" onclick="loadAdminUsers()">Members</button><button class="field" style="width:auto" onclick="loadAdminContent('posts')">Posts</button><button class="field" style="width:auto" onclick="loadAdminContent('reels')">Reels</button><button class="field" style="width:auto" onclick="loadAdminContent('stories')">Stories</button><button class="field" style="width:auto" onclick="loadAdminContent('post_comments')">Comments</button>
 </div>
 <div id="adminModeration" class="hint">Open the dashboard to review reports and members.</div>
 </div>
@@ -1111,11 +1111,15 @@ async function loadAdminReports(){
 
 async function loadAdminContent(table){
  if(!await verifyAdmin())return toast('Access denied');
- if(!['posts','stories','post_comments'].includes(table))return;
+ if(!['posts','reels','stories','post_comments'].includes(table))return;
+ const dbTable=table==='reels'?'posts':table;
  const host=$('adminModeration');host.textContent='Loading '+table+'…';
- const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(60);
+ let query=sb.from(dbTable).select('*').order('created_at',{ascending:false}).limit(60);
+ if(table==='reels')query=query.eq('media_type','video');
+ else if(table==='posts')query=query.neq('media_type','video');
+ const {data,error}=await query;
  if(error){host.textContent='Content unavailable: '+error.message;return;}
- host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><div class="muted">'+(x.moderation_hidden_at?'Hidden':'Visible')+'</div><button class="primary" data-moderate-table="'+table+'" data-moderate-id="'+x.id+'" data-hidden="'+(x.moderation_hidden_at?'yes':'no')+'">'+(x.moderation_hidden_at?'Restore content':'Hide content')+'</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
+ host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><div class="muted">'+(x.moderation_hidden_at?'Hidden':'Visible')+'</div><button class="primary" data-moderate-table="'+dbTable+'" data-moderate-id="'+x.id+'" data-hidden="'+(x.moderation_hidden_at?'yes':'no')+'">'+(x.moderation_hidden_at?'Restore content':'Hide content')+'</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
  host.querySelectorAll('[data-moderate-id]').forEach(btn=>btn.addEventListener('click',()=>btn.dataset.hidden==='yes'?adminRestoreContent(btn.dataset.moderateTable,btn.dataset.moderateId):adminDeleteContent(btn.dataset.moderateTable,btn.dataset.moderateId)));
 }
 
