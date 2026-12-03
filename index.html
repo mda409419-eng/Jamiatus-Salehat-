@@ -61,7 +61,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
 <button class="primary" onclick="loadAdminDashboard()">Refresh dashboard</button>
 <button class="field" style="width:auto" onclick="loadAdminReports()">Reports</button>
-<button class="field" style="width:auto" onclick="loadAdminUsers()">Members</button>
+<button class="field" style="width:auto" onclick="loadAdminUsers()">Members</button><button class="field" style="width:auto" onclick="loadAdminContent('posts')">Posts</button><button class="field" style="width:auto" onclick="loadAdminContent('stories')">Stories</button><button class="field" style="width:auto" onclick="loadAdminContent('post_comments')">Comments</button>
 </div>
 <div id="adminModeration" class="hint">Open the dashboard to review reports and members.</div>
 </div>
@@ -327,7 +327,7 @@ async function loadReels(){
  if(!vids.length){host.innerHTML='<p style="color:white;padding:20px">No Reels yet. Create a Reel to get started.</p>';return;}
  const cards=await Promise.all(vids.map(async v=>{
   const [likes,comments,mine,url]=await Promise.all([sb.from('post_likes').select('post_id',{count:'exact',head:true}).eq('post_id',v.id),sb.from('post_comments').select('id',{count:'exact',head:true}).eq('post_id',v.id),user?sb.from('post_likes').select('post_id').eq('post_id',v.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null}),mediaUrl(v.media_url)]);
-  return '<article class="reel-card" id="reel-'+v.id+'">'+(url?'<video class="reel-video" data-reel="'+v.id+'" src="'+esc(url)+'" autoplay muted playsinline loop preload="auto"></video>':'<p style="color:white">Video unavailable</p>')+'<div class="reel-hint">Swipe up for next Reel · Tap video for sound</div><div class="reel-overlay"><div class="reel-author profile-tap" data-profile-id="'+v.user_id+'">🌿 '+esc(v.profiles?.full_name||'Member')+'</div><div class="reel-caption">'+esc(v.body||'')+'</div></div><div class="reel-actions"><button id="reel-like-'+v.id+'" class="'+(mine.data?'liked':'')+'" onclick="likeReel(\''+v.id+'\')"><b>'+(mine.data?'♥':'♡')+'</b><span id="reel-like-count-'+v.id+'">'+(likes.count||0)+'</span> Like</button><button onclick="toggleReelComments(\''+v.id+'\')"><b>▢</b><span id="reel-comment-count-'+v.id+'">'+(comments.count||0)+'</span> Comment</button><button onclick="shareReel(\''+v.id+'\')"><b>↗</b>Share</button></div><div id="reel-comments-'+v.id+'" class="reel-comments-overlay"></div></article>';
+  return '<article class="reel-card" id="reel-'+v.id+'">'+(url?'<video class="reel-video" data-reel="'+v.id+'" src="'+esc(url)+'" autoplay muted playsinline loop preload="auto"></video>':'<p style="color:white">Video unavailable</p>')+'<div class="reel-hint">Swipe up for next Reel · Tap video for sound</div><div class="reel-overlay"><div class="reel-author profile-tap" data-profile-id="'+v.user_id+'">🌿 '+esc(v.profiles?.full_name||'Member')+'</div><div class="reel-caption">'+esc(v.body||'')+'</div></div><div class="reel-actions"><button id="reel-like-'+v.id+'" class="'+(mine.data?'liked':'')+'" onclick="likeReel(\''+v.id+'\')"><b>'+(mine.data?'♥':'♡')+'</b><span id="reel-like-count-'+v.id+'">'+(likes.count||0)+'</span> Like</button><button onclick="toggleReelComments(\''+v.id+'\')"><b>▢</b><span id="reel-comment-count-'+v.id+'">'+(comments.count||0)+'</span> Comment</button><button onclick="shareReel(\''+v.id+'\')"><b>↗</b>Share</button><button onclick="reportContent(\'reel\',\''+v.id+'\')"><b>⚑</b>Report</button></div><div id="reel-comments-'+v.id+'" class="reel-comments-overlay"></div></article>';
  }));
  host.innerHTML='<div class="reel-scroll">'+cards.join('')+'</div>';
  host.querySelectorAll('[data-profile-id]').forEach(el=>el.addEventListener('click',()=>openMemberProfile(el.dataset.profileId)));
@@ -1080,6 +1080,15 @@ async function loadAdminReports(){
  const {data,error}=await sb.from('content_reports').select('id,reporter_id,target_type,target_id,reported_user_id,reason,details,status,created_at,reporter:profiles!content_reports_reporter_id_fkey(full_name,username),reported:profiles!content_reports_reported_user_fk(full_name,username)').order('created_at',{ascending:false}).limit(100);
  if(error){host.textContent='Reports unavailable: '+error.message;return;}
  host.innerHTML=(data||[]).map(x=>'<div class="panel"><b>'+esc(x.target_type)+' report · '+esc(x.reason)+'</b><div class="muted">Reported by: '+esc(x.reporter?.full_name||'Member')+' (@'+esc(x.reporter?.username||'member')+')</div><div class="muted">Reported user: '+esc(x.reported?.full_name||'Content/user')+' (@'+esc(x.reported?.username||'')+') · '+esc(x.status)+'</div><p>'+esc(x.details||'No extra details')+'</p><div class="muted">Target ID: '+esc(x.target_id||'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" onclick="setReportStatus(\''+x.id+'\',\'reviewing\')">Reviewing</button><button class="field" onclick="setReportStatus(\''+x.id+'\',\'resolved\')">Resolve</button><button class="field" onclick="setReportStatus(\''+x.id+'\',\'dismissed\')">Dismiss</button>'+(x.reported_user_id?'<button class="field" onclick="banMember(\''+x.reported_user_id+'\')">Ban user</button>':'')+'</div></div>').join('')||'No reports found.';
+}
+
+async function loadAdminContent(table){
+ if(!await verifyAdmin())return toast('Access denied');
+ if(!['posts','stories','post_comments'].includes(table))return;
+ const host=$('adminModeration');host.textContent='Loading '+table+'…';
+ const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(60);
+ if(error){host.textContent='Content unavailable: '+error.message;return;}
+ host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><button class="primary" onclick="adminDeleteContent(\\''+table+'\\',\\''+x.id+'\\')">Delete content</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
 }
 </script>
 <div id="memberProfileModal" class="profile-modal"><div class="profile-sheet"><div id="memberProfileContent"></div></div></div>
