@@ -206,7 +206,7 @@ async function replyActiveStory(){
  if(error)return toast('Story reply failed: '+error.message);
  input.value='';
  const {data:owner}=await sb.from('stories').select('user_id').eq('id',st.id).single();
- if(owner?.user_id&&owner.user_id!==user.id){const chatBody='[[STORY_REPLY:'+st.id+']]\\n'+body;const {error:msgError}=await sb.from('messages').insert({sender_id:user.id,receiver_id:owner.user_id,body:chatBody});if(msgError)toast('Reply saved, but chat message failed: '+msgError.message);}
+ if(owner?.user_id&&owner.user_id!==user.id){const chatBody='[[STORY_REPLY:'+st.id+']\n'+body;const {error:msgError}=await sb.from('messages').insert({sender_id:user.id,receiver_id:owner.user_id,body:chatBody});if(msgError)toast('Reply saved, but chat message failed: '+msgError.message);}
  await loadActiveStoryCounts();toast('Story reply sent');
 }
 async function renderActiveStory(){
