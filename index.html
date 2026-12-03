@@ -1037,8 +1037,8 @@ async function reportContent(type,id){
 async function blockMember(id){
  if(!user)return showAuth();if(!id||id===user.id)return toast('You cannot block yourself.');
  if(!confirm('Block this member? Messaging and interactions will be stopped.'))return;
- const {error}=await sb.from('user_blocks').upsert({blocker_id:user.id,blocked_id:id},{onConflict:'blocker_id,blocked_id'});
- toast(error?'Block failed: '+error.message:'Member blocked.');
+ const {error}=await sb.from('user_blocks').insert({blocker_id:user.id,blocked_id:id});
+ toast(error&&error.code!=='23505'?'Block failed: '+error.message:'Member blocked.');
  if(currentChat===id)backInbox();
 }
 async function unblockMember(id){
