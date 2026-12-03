@@ -303,7 +303,7 @@ async function loadContacts(){
  if(error){$('contacts').textContent=error.message;return;}
  const q=($('contactSearch')?.value||'').trim().toLowerCase();
  const filtered=(data||[]).filter(p=>(p.full_name||'').toLowerCase().includes(q)||(p.username||'').toLowerCase().includes(q));
- $('contacts').innerHTML=filtered.map(p=>'<div class="contact" onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="muted">@'+esc(p.username||'member')+'</div></div><span class="badge">Message</span></div>').join('')||'<p class="hint">No matching approved members.</p>';
+ $('contacts').innerHTML=filtered.map(p=>'<div class="contact"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="muted">@'+esc(p.username||'member')+'</div></div><button class="followbtn" onclick="toggleFollow(\''+p.id+'\',this)">Follow</button><button onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')">Message</button></div>').join('')||'<p class="hint">No matching approved members.</p>';for(const p of filtered){const b=[...$('contacts').querySelectorAll('.followbtn')].find(x=>x.getAttribute('onclick')?.includes(p.id));if(b)await setFollowButton(p.id,b);}
 }
 const previousGo=go;
 go=function(p,b){previousGo(p,b);if(p==='reels')loadReels();if(p==='alerts')loadNotifications();if(p==='profile'&&user)loadProfile();};
@@ -323,7 +323,7 @@ async function showFollowList(kind){
  const panel=$('followList'),items=$('followListItems');panel.style.display='block';
  $('followListTitle').textContent=kind==='followers'?'Followers':'Following';items.textContent='Loading…';
  const col=kind==='followers'?'follower_id':'following_id';
- const {data,error}=await sb.from('follows').select(col+',profiles!'+col+'_fkey(id,full_name,username)').eq(kind==='followers'?'following_id':'follower_id',user.id).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await sb.from('follows').select(col+',profiles!follows_'+(kind==='followers'?'follower_id':'following_id')+'_fkey(id,full_name,username)').eq(kind==='followers'?'following_id':'follower_id',user.id).order('created_at',{ascending:false}).limit(100);
  if(error){items.textContent='Could not load list: '+error.message;return;}
  const rows=(data||[]).map(x=>x.profiles).filter(Boolean);
  items.innerHTML=rows.map(p=>'<div class="memberline"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="muted">@'+esc(p.username||'member')+'</div></div><button class="followbtn" onclick="toggleFollow(\''+p.id+'\',this)">Follow</button></div>').join('')||'<p class="hint">No '+kind+' yet.</p>';
