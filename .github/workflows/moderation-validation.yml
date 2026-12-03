@@ -1,0 +1,58 @@
+name: Moderation validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [feature/secure-moderation-foundation]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script([^>]*)>(.*?)</script>", html, flags=re.I | re.S)
+          inline = [body for attrs, body in scripts if "src=" not in attrs.lower()]
+          if not inline:
+              raise SystemExit("No inline JavaScript blocks were found")
+          for index, body in enumerate(inline):
+              Path(f"/tmp/jamiatus-inline-{index}.js").write_text(body, encoding="utf-8")
+          print(f"Extracted {len(inline)} inline JavaScript block(s)")
+          PY
+          for file in /tmp/jamiatus-inline-*.js; do
+            node --check "$file"
+          done
+      - name: Check SQL migration syntax
+        run: |
+          python -m pip install --disable-pip-version-check pglast
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          migrations = sorted(Path("supabase/migrations").glob("*.sql"))
+          if not migrations:
+              raise SystemExit("No SQL migrations found")
+          for migration in migrations:
+              parse_sql(migration.read_text(encoding="utf-8"))
+              print(f"SQL syntax OK: {migration}")
+          PY
