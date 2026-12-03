@@ -206,7 +206,7 @@ async function likeActiveStory(){
   else result=await sb.from('story_likes').insert({story_id:st.id,user_id:user.id});
   if(result.error){toast('Story like failed: '+result.error.message);return;}
   if(btn){const liked=!existing;btn.classList.toggle('liked',liked);btn.textContent=liked?'♥':'♡';btn.setAttribute('aria-pressed',String(liked));}
-  await loadActiveStoryCounts();
+  caption.innerHTML += '<button class="field" onclick="reportActiveStory()">⚑ Report Story</button>';await loadActiveStoryCounts();
  }catch(e){toast('Story like failed: '+(e?.message||'Unknown error'));}
  finally{if(btn)btn.disabled=false;}
 }
@@ -1090,6 +1090,24 @@ async function loadAdminContent(table){
  if(error){host.textContent='Content unavailable: '+error.message;return;}
  host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><button class="primary" data-moderate-table="'+table+'" data-moderate-id="'+x.id+'">Delete content</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
  host.querySelectorAll('[data-moderate-id]').forEach(btn=>btn.addEventListener('click',()=>adminDeleteContent(btn.dataset.moderateTable,btn.dataset.moderateId)));
+}
+
+async function reportActiveStory(){const st=activeStoryItems[activeStoryIndex];if(st)await reportContent('story',st.id);}
+async function viewComments(id){
+ const target=$("comments-"+id);if(!target)return;target.textContent='Loading comments…';
+ const {data,error}=await sb.from('post_comments').select('id,body,created_at,profiles:profiles!post_comments_user_id_fkey(full_name)').eq('post_id',id).order('created_at',{ascending:true}).limit(50);
+ if(error){target.textContent='Comments unavailable: '+error.message;return;}
+ target.innerHTML='';
+ (data||[]).forEach(x=>{
+  const row=document.createElement('div');row.style='border-top:1px solid var(--line);padding:7px 2px';
+  const name=document.createElement('b');name.textContent=x.profiles?.full_name||'Member';
+  const body=document.createElement('div');body.textContent=x.body||'';
+  const date=document.createElement('small');date.className='muted';date.textContent=ago(x.created_at);
+  const report=document.createElement('button');report.className='field';report.style='width:auto;padding:3px 7px;font-size:10px';report.textContent='Report';report.onclick=()=>reportContent('comment',x.id);
+  row.append(name,body,date,report);target.append(row);
+ });
+ if(!data?.length)target.textContent='No comments yet.';
+ const add=document.createElement('button');add.style='margin-top:8px;padding:9px 14px;border-radius:20px';add.textContent='＋ Add comment';add.onclick=()=>commentPost(id);target.append(add);
 }
 </script>
 <div id="memberProfileModal" class="profile-modal"><div class="profile-sheet"><div id="memberProfileContent"></div></div></div>
