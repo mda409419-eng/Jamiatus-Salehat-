@@ -432,7 +432,7 @@ async function loadContacts(){
  const state=await membershipState();if(!state.approved){$('contacts').innerHTML='<p class="hint">Messaging unlocks after account approval.</p>';return;}
  const [mr,pr,rr]=await Promise.all([
   sb.from('messages').select('id,body,sender_id,receiver_id,created_at').or('sender_id.eq.'+user.id+',receiver_id.eq.'+user.id).order('created_at',{ascending:false}).limit(500),
-  sb.from('profiles').select('id,full_name,username').eq('approval_status','approved').neq('id',user.id).order('full_name').limit(100),
+  sb.from('profiles').select('id,full_name,username,avatar_url').eq('approval_status','approved').neq('id',user.id).order('full_name').limit(100),
   sb.from('message_reads').select('message_id').eq('user_id',user.id)
  ]);
  if(mr.error){$('contacts').textContent=mr.error.message;return;}
@@ -441,10 +441,11 @@ async function loadContacts(){
  (mr.data||[]).forEach(m=>{const other=m.sender_id===user.id?m.receiver_id:m.sender_id;if(!latest.has(other))latest.set(other,m);});
  const q=($('contactSearch')?.value||'').trim().toLowerCase();
  const rows=[...latest.entries()].map(([id,m])=>{const p=profiles.get(id)||{};const unread=(mr.data||[]).filter(x=>x.sender_id===id&&x.receiver_id===user.id&&!seen.has(x.id)).length;return {id,m,p,unread};}).filter(x=>(x.p.full_name||'').toLowerCase().includes(q)||(x.p.username||'').toLowerCase().includes(q)).sort((x,y)=>new Date(y.m.created_at)-new Date(x.m.created_at));
+ const avatarMap=new Map(await Promise.all((pr.data||[]).map(async p=>[p.id,p.avatar_url?await mediaUrl(p.avatar_url):''])));
  let html='<h3 class="sect">✿ Chats</h3>';
- html+=rows.map(x=>'<div class="inbox-row '+(x.unread?'unread':'')+'" onclick="openChat(\''+x.id+'\',\''+esc(x.p.full_name||'Member')+'\')"><div class="avatar">🌸</div><div class="who"><b>'+esc(x.p.full_name||'Member')+'</b><div class="inbox-preview">'+(x.m.sender_id===user.id?'You: ':'')+esc(x.m.body||'')+'</div><small class="muted">'+ago(x.m.created_at)+'</small></div>'+(x.unread?'<span class="unread-dot">'+x.unread+' new</span>':'')+'</div>').join('');
+ html+=rows.map(x=>'<div class="inbox-row '+(x.unread?'unread':'')+'" onclick="openChat(\''+x.id+'\',\''+esc(x.p.full_name||'Member')+'\')"><div class="avatar profile-tap" onclick="event.stopPropagation();openMemberProfile(\''+x.id+'\')">'+(avatarMap.get(x.id)?'<img src="'+esc(avatarMap.get(x.id))+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':'🌸')+'</div><div class="who profile-tap" onclick="event.stopPropagation();openMemberProfile(\''+x.id+'\')"><b>'+esc(x.p.full_name||'Member')+'</b><div class="inbox-preview">'+(x.m.sender_id===user.id?'You: ':'')+esc(x.m.body||'')+'</div><small class="muted">'+ago(x.m.created_at)+'</small></div>'+(x.unread?'<span class="unread-dot">'+x.unread+' new</span>':'')+'</div>').join('');
  const fresh=(pr.data||[]).filter(p=>!latest.has(p.id)&&((p.full_name||'').toLowerCase().includes(q)||(p.username||'').toLowerCase().includes(q)));
- if(fresh.length)html+='<h3 class="sect" style="margin-top:18px">✿ Start a conversation</h3>'+fresh.map(p=>'<div class="inbox-row" onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="inbox-preview">@'+esc(p.username||'member')+'</div></div><span class="badge">Message</span></div>').join('');
+ if(fresh.length)html+='<h3 class="sect" style="margin-top:18px">✿ Start a conversation</h3>'+fresh.map(p=>'<div class="inbox-row" onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')"><div class="avatar profile-tap" onclick="event.stopPropagation();openMemberProfile(\''+p.id+'\')">'+(avatarMap.get(p.id)?'<img src="'+esc(avatarMap.get(p.id))+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':'🌸')+'</div><div class="who profile-tap" onclick="event.stopPropagation();openMemberProfile(\''+p.id+'\')"><b>'+esc(p.full_name||'Member')+'</b><div class="inbox-preview">@'+esc(p.username||'member')+'</div></div><span class="badge">Message</span></div>').join('');
  $('contacts').innerHTML=html+(rows.length||fresh.length?'':'<p class="hint">No chats found.</p>');await refreshMessageBadge();
 }
 async function openChat(id,name){
@@ -569,6 +570,63 @@ async function toggleFollow(id,button){
  const label=button.textContent;
  toast(label==='Following'?'You are now following this member.':label==='Follow Back'?'Follow them back.':'Unfollowed.');
 }
+
+async function openMemberProfile(id){
+ if(!id)return;
+ const modal=$('memberProfileModal'),host=$('memberProfileContent');modal.classList.add('open');host.innerHTML='<p class="hint">Loading member profile…</p>';
+ const {data:p,error}=await sb.from('profiles').select('id,full_name,username,bio,avatar_url').eq('id',id).maybeSingle();
+ if(error||!p){host.innerHTML='<p class="hint">Profile load nahi ho paya: '+esc(error?.message||'Member not found')+'</p>';return;}
+ const [posts,followers,following,relation]=await Promise.all([
+  sb.from('posts').select('id,body,media_url,media_type,created_at').eq('user_id',id).order('created_at',{ascending:false}).limit(30),
+  sb.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',id),
+  sb.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',id),
+  user&&user.id!==id?sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle():Promise.resolve({data:null,error:null})
+ ]);
+ const avatar=p.avatar_url?await mediaUrl(p.avatar_url):'';
+ host.innerHTML='<div class="profile-sheet-head"><div class="profile-sheet-avatar" style="display:grid;place-items:center;overflow:hidden">'+(avatar?'<img src="'+esc(avatar)+'" style="width:100%;height:100%;object-fit:cover" alt="Profile photo">':'🌸')+'</div><div><h2 style="font:600 21px Playfair Display;margin:0;color:var(--g)">'+esc(p.full_name||'Member')+'</h2><div class="muted">@'+esc(p.username||'member')+'</div></div></div><p class="hint">'+esc(p.bio||'Ilm • Adab • Ikhlas')+'</p><div class="stats"><div><b>'+(posts.count??(posts.data||[]).length)+'</b><small>Posts</small></div><div><b>'+(followers.count||0)+'</b><small>Followers</small></div><div><b>'+(following.count||0)+'</b><small>Following</small></div></div><div style="display:flex;gap:9px;margin:10px 0">'+(user&&user.id!==id?'<button class="primary" onclick="profileFollow(\''+id+'\',this)">'+(relation.data?'Following':'Follow')+'</button><button class="followbtn" onclick="closeMemberProfile();openChat(\''+id+'\',\''+esc(p.full_name||'Member')+'\')">Message</button>':'')+'</div><h3 class="sect">✿ Posts</h3><div id="memberProfilePosts"></div>';
+ const postHost=$('memberProfilePosts');
+ if(posts.error){postHost.innerHTML='<p class="hint">'+esc(posts.error.message)+'</p>';return;}
+ const all=posts.data||[];
+ if(!all.length){postHost.innerHTML='<p class="hint">No posts yet.</p>';return;}
+ postHost.innerHTML='';
+ for(const item of all){
+  const url=item.media_url?await mediaUrl(item.media_url):'';
+  const card=document.createElement('div');card.className='panel';
+  const caption=document.createElement('div');caption.className='caption';caption.textContent=item.body||'';card.append(caption);
+  if(url){const media=item.media_type==='video'?document.createElement('video'):document.createElement('img');media.src=url;if(item.media_type==='video'){media.controls=true;media.playsInline=true;}else{media.style='width:100%;max-height:380px;object-fit:contain;border-radius:9px';}card.append(media);}
+  const date=document.createElement('div');date.className='muted';date.textContent=ago(item.created_at);card.append(date);postHost.append(card);
+ }
+}
+function closeMemberProfile(){$('memberProfileModal').classList.remove('open');}
+async function profileFollow(id,button){
+ if(!user)return showAuth();button.disabled=true;
+ const {data,error}=await sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle();
+ if(error){button.disabled=false;return toast(error.message);}
+ const result=data?await sb.from('follows').delete().eq('follower_id',user.id).eq('following_id',id):await sb.from('follows').insert({follower_id:user.id,following_id:id});
+ if(result.error){button.disabled=false;return toast(result.error.message);}
+ button.textContent=data?'Follow':'Following';button.disabled=false;
+}
+function openSearch(){$('searchModal').classList.add('open');$('memberSearchInput').value='';$('memberSearchResults').innerHTML='<p class="hint">Member ka naam ya username likhein.</p>';$('memberSearchInput').focus();}
+function closeSearch(){$('searchModal').classList.remove('open');}
+let memberSearchTimer=null;
+async function searchMembers(){
+ const q=$('memberSearchInput').value.trim();const host=$('memberSearchResults');
+ if(q.length<2){host.innerHTML='<p class="hint">Kam se kam 2 letters likhein.</p>';return;}
+ host.innerHTML='<p class="hint">Searching…</p>';
+ const safe=q.replace(/[,%()]/g,' ').trim();
+ const {data,error}=await sb.from('profiles').select('id,full_name,username,avatar_url').or('full_name.ilike.%'+safe+'%,username.ilike.%'+safe+'%').limit(30);
+ if(error){host.innerHTML='<p class="hint">Search error: '+esc(error.message)+'</p>';return;}
+ if(!data?.length){host.innerHTML='<p class="hint">Koi member nahi mila.</p>';return;}
+ host.innerHTML='';
+ for(const p of data){
+  const avatar=p.avatar_url?await mediaUrl(p.avatar_url):'';
+  const row=document.createElement('div');row.className='search-result';
+  const img=document.createElement('img');img.className='member-avatar';img.alt='';if(avatar)img.src=avatar;else img.style.display='none';
+  const info=document.createElement('div');info.innerHTML='<b>'+esc(p.full_name||'Member')+'</b><div class="muted">@'+esc(p.username||'member')+'</div>';
+  row.append(img,info);row.onclick=()=>{closeSearch();openMemberProfile(p.id);};host.append(row);
+ }
+}
+document.addEventListener('input',event=>{if(event.target?.id==='memberSearchInput'){clearTimeout(memberSearchTimer);memberSearchTimer=setTimeout(searchMembers,250);}});
 </script>
 <div id="memberProfileModal" class="profile-modal" onclick="if(event.target===this)closeMemberProfile()"><div class="profile-sheet"><button class="close" style="float:right" onclick="closeMemberProfile()">✕</button><div id="memberProfileContent"><p class="hint">Loading profile…</p></div></div></div>
 <div id="searchModal" class="search-modal" onclick="if(event.target===this)closeSearch()"><div class="search-sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><h3 class="sect" style="margin:0">✿ Search Members</h3><button class="close" onclick="closeSearch()">✕</button></div><input id="memberSearchInput" class="search-input" type="search" placeholder="Name ya username search karein…" autocomplete="off"><div id="memberSearchResults" style="margin-top:12px"><p class="hint">Member ka naam ya username likhein.</p></div></div></div>
