@@ -19,7 +19,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 <div class="stories"><div class="sect">✿ Stories <span style="float:right;font:11px 'DM Sans'">See all →</span></div><div class="storyrow" id="stories"><div class="story"><button class="ring add" onclick="openComposer('story')">＋</button><small>Your Story</small></div></div></div>
 <div id="feed" class="feed"><div class="status">Loading posts…</div></div></section>
 <section id="reels" class="page"><h3 class="sect">✿ Jamiatus Moments</h3><div id="reelFeed"></div><p class="hint">Reels uploaded by members will appear here.</p></section>
-<section id="messages" class="page"><div id="inbox"><h2 class="sect">✿ Messages</h2><p class="hint">Private conversations with people in the community.</p><p class="hint" role="note" style="background:#fff7e7;border:1px solid var(--gold);border-radius:9px;padding:9px"><b>Privacy Notice:</b> Messages are not end-to-end encrypted. Administrators can view messages.</p><input class="search" placeholder="⌕  Search messages" id="contactSearch"><div class="panel" id="contacts"><div class="status">Sign in to use messages.</div></div></div><div class="chat" id="chat"><div class="chathead"><button class="iconbtn" onclick="backInbox()">‹</button><div class="avatar" id="chatAvatar">🌸</div><div style="flex:1"><b id="chatName">Member</b><div class="muted" style="color:#d9eadc">Private chat</div></div></div><div class="chatbody" id="chatBody"></div><div class="sendrow"><input id="chatInput" placeholder="Write a message…"><button onclick="sendMessage()">➤</button></div></div></section>
+<section id="messages" class="page"><div id="inbox"><h2 class="sect">✿ Messages</h2><p class="hint">Private conversations with people in the community.</p><p class="hint" role="note" style="background:#fff7e7;border:1px solid var(--gold);border-radius:9px;padding:9px"><b>Privacy Notice:</b> Messages are not end-to-end encrypted. Administrators can view messages.</p><input class="search" placeholder="⌕  Search messages" id="contactSearch"><div class="panel" id="contacts"><div class="status">Sign in to use messages.</div></div></div><div class="chat" id="chat"><div class="chathead"><button class="iconbtn" onclick="backInbox()">‹</button><div class="avatar" id="chatAvatar">🌸</div><div style="flex:1"><b id="chatName">Member</b><div class="muted" id="chatPresence" style="color:#d9eadc">Offline</div></div></div><div class="chatbody" id="chatBody"></div><div class="sendrow"><input id="chatInput" placeholder="Write a message…"><button onclick="sendMessage()">➤</button></div></div></section>
 <section id="alerts" class="page"><h2 class="sect">✿ Notifications</h2><div class="panel hint">Your likes, comments and new followers will appear here.</div></section>
 <section id="profile" class="page"><div class="profilecover"><div class="covertext">Ilm • Adab • Ikhlas</div></div><div class="profiletop"><div class="profilepic" id="profileAvatar">👤</div><button class="primary" onclick="editProfile()">✎ Edit Profile</button></div><h2 id="profileName" style="font:600 22px 'Playfair Display';margin:10px 0 2px">Your Name</h2><div class="muted" id="profileHandle">@username · Member</div><p id="profileBio" style="font-size:12px;line-height:1.6">Assalamu Alaikum! Sharing knowledge, kindness and beautiful moments. 🌿</p><div class="stats"><div><b id="postCount">0</b><small>Posts</small></div><button type="button" class="statbutton" onclick="showFollowList('followers')"><b id="followerCount">0</b><small>Followers</small></button><button type="button" class="statbutton" onclick="showFollowList('following')"><b id="followingCount">0</b><small>Following</small></button></div><div id="followList" class="panel" style="display:none;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b id="followListTitle">Followers</b><button onclick="closeFollowList()">Close</button></div><div id="followListItems"></div></div><div class="panel"><b class="sect">✿ About Me</b><p class="hint">📍 Jharkhand, India<br>📖 Ilm • Adab • Ikhlas<br>🌿 Jamiatus Salehat</p></div><div class="tabs"><button class="active" onclick="profileTab('myPosts',this)">▦ Posts</button><button onclick="profileTab('myPhotos',this)">▧ Photos</button><button onclick="profileTab('saved',this)">♧ Saved</button></div><div id="myPosts"></div><div id="myPhotos" style="display:none" class="grid3"></div><div id="saved" style="display:none" class="hint panel">Your saved posts will appear here.</div><div class="panel" id="adminPanel" style="display:none"><div class="sect">✿ Admin Dashboard</div><p class="hint">Review new registrations and approve or reject membership requests.</p><div id="pendingMembers" class="hint">Loading requests…</div><div class="divider" style="height:1px;background:var(--line);margin:12px 0"></div><b class="sect">✿ Private Message Viewer</b><p class="hint">Admin-only view of recent community conversations. Use responsibly for safety and moderation.</p><button class="primary" onclick="loadAdminMessages()">Open Message Viewer</button><div id="adminMessages" class="hint" style="margin-top:10px"></div></div>
 <div class="panel"><div class="sect">⚙ Account & Settings</div><button class="field" onclick="showAuth()">Sign in / Create account</button><button class="field" onclick="toast('Privacy settings will be available after account setup')">🔒 Privacy & Security</button><button class="field" onclick="signOut()">↪ Log out</button></div></section>
@@ -415,27 +415,69 @@ async function loadContacts(){
  if(fresh.length)html+='<h3 class="sect" style="margin-top:18px">✿ Start a conversation</h3>'+fresh.map(p=>'<div class="inbox-row" onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="inbox-preview">@'+esc(p.username||'member')+'</div></div><span class="badge">Message</span></div>').join('');
  $('contacts').innerHTML=html+(rows.length||fresh.length?'':'<p class="hint">No chats found.</p>');await refreshMessageBadge();
 }
-async function openChat(id,name){currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';$('chatName').textContent=name;await loadMessages();}
+async function openChat(id,name){currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';$('chatName').textContent=name;await loadMessages();await refreshChatPresence();}
 function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null;loadContacts();}
 async function loadMessages(){
  if(!currentChat)return;
  const {data,error}=await sb.from('messages').select('*,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+currentChat+'),and(sender_id.eq.'+currentChat+',receiver_id.eq.'+user.id+')').order('created_at');
  if(error){$('chatBody').textContent=error.message;return;}
- const incoming=(data||[]).filter(m=>m.receiver_id===user.id).map(m=>({user_id:user.id,message_id:m.id}));
- if(incoming.length){const marked=await sb.from('message_reads').upsert(incoming,{onConflict:'user_id,message_id'});if(marked.error)toast('Read receipt error: '+marked.error.message);}
- $('chatBody').innerHTML=(data||[]).map(m=>'<div class="bubble '+(m.sender_id===user.id?'me':'')+'">'+esc(m.body)+(m.sender_id===user.id?'<small class="muted" style="display:block">Sent</small>':'')+'</div>').join('');
- $('chatBody').scrollTop=$('chatBody').scrollHeight;await refreshMessageBadge();if(typeof loadContacts==='function')await loadContacts();
+ const incoming=(data||[]).filter(m=>m.receiver_id===user.id);
+ if(incoming.length){
+  const deliveryRows=incoming.map(m=>({message_id:m.id,user_id:user.id}));
+  const delivered=await sb.from('message_deliveries').upsert(deliveryRows,{onConflict:'message_id,user_id'});
+  if(delivered.error)console.warn('Delivery receipt:',delivered.error.message);
+  const readRows=incoming.map(m=>({user_id:user.id,message_id:m.id}));
+  const marked=await sb.from('message_reads').upsert(readRows,{onConflict:'user_id,message_id'});
+  if(marked.error)toast('Read receipt error: '+marked.error.message);
+ }
+ const outgoing=(data||[]).filter(m=>m.sender_id===user.id);
+ const ids=outgoing.map(m=>m.id);
+ let deliveredSet=new Set(),seenSet=new Set();
+ if(ids.length){
+  const [dr,rr]=await Promise.all([
+   sb.from('message_deliveries').select('message_id').eq('user_id',currentChat).in('message_id',ids),
+   sb.from('message_reads').select('message_id').eq('user_id',currentChat).in('message_id',ids)
+  ]);
+  if(!dr.error)deliveredSet=new Set((dr.data||[]).map(x=>x.message_id));
+  if(!rr.error)seenSet=new Set((rr.data||[]).map(x=>x.message_id));
+ }
+ $('chatBody').innerHTML=(data||[]).map(m=>{
+  let status='';
+  if(m.sender_id===user.id){status=seenSet.has(m.id)?'Seen':deliveredSet.has(m.id)?'Delivered':'Sent';}
+  return '<div class="bubble '+(m.sender_id===user.id?'me':'')+'">'+esc(m.body)+(m.sender_id===user.id?'<small class="muted" style="display:block;text-align:right">'+status+'</small>':'')+'</div>';
+ }).join('');
+ $('chatBody').scrollTop=$('chatBody').scrollHeight;
+ await refreshMessageBadge();if(typeof loadContacts==='function')await loadContacts();
+ await refreshChatPresence();
+}
+async function refreshChatPresence(){
+ if(!user||!currentChat||!sb)return;
+ const {data,error}=await sb.from('user_presence').select('last_seen').eq('user_id',currentChat).maybeSingle();
+ const line=$('chatPresence');if(!line)return;
+ if(error){line.textContent='';return;}
+ const online=!!data&&Date.now()-new Date(data.last_seen).getTime()<120000;
+ line.textContent=online?'● Online':'Offline';
+ line.style.color=online?'#a8f0bd':'#d9eadc';
+}
+async function updateMyPresence(){
+ if(!user||!sb||document.visibilityState==='hidden')return;
+ const {error}=await sb.from('user_presence').upsert({user_id:user.id,last_seen:new Date().toISOString()},{onConflict:'user_id'});
+ if(error)console.warn('Presence update:',error.message);
 }
 async function sendMessage(){
  const body=$('chatInput').value.trim();if(!body||!currentChat)return;
  const state=await membershipState();if(!state.approved)return toast('Account approval is required.');
- const {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});
+ const {data:sent,error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body}).select('id').single();
  if(error)toast(error.message);else{$('chatInput').value='';await loadMessages();await loadContacts();await refreshMessageBadge();}
 }
 
 const previousGo=go;
 go=function(p,b){previousGo(p,b);if(p==='reels')loadReels();if(p==='alerts')loadNotifications();if(p==='profile'&&user)loadProfile();};
 $('contactSearch')?.addEventListener('input',()=>loadContacts());
+// Presence heartbeat and live chat receipt refresh.
+setInterval(()=>{if(user){updateMyPresence();if(currentChat){refreshChatPresence();loadMessages();}}},15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&user)updateMyPresence();});
+if(user)updateMyPresence();
 
 /* Follower / Following system. Requires supabase/migrations/001_follows.sql */
 async function getFollowCounts(profileId){
