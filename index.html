@@ -182,15 +182,22 @@ async function loadActiveStoryCounts(){
   user?sb.from('story_likes').select('story_id').eq('story_id',st.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null})
  ]);
  const el=$('storyCounts');if(el)el.textContent=(likes.error?'':(likes.count||0)+' likes')+(replies.error?'':' · '+(replies.count||0)+' replies');
- const btn=$('storyLikeButton');if(btn){btn.classList.toggle('liked',!!mine.data);btn.textContent=mine.data?'♥':'♡';}
+ const btn=$('storyLikeButton');if(btn){btn.classList.toggle('liked',!!mine.data);btn.textContent=mine.data?'♥':'♡';btn.setAttribute('aria-pressed',String(!!mine.data));}
 }
 async function likeActiveStory(){
  const st=activeStoryItems[activeStoryIndex];if(!st||!user)return showAuth();
- const {data:existing,error:checkError}=await sb.from('story_likes').select('story_id').eq('story_id',st.id).eq('user_id',user.id).maybeSingle();
- if(checkError)return toast('Could not check story like: '+checkError.message);
- const result=existing?await sb.from('story_likes').delete().eq('story_id',st.id).eq('user_id',user.id):await sb.from('story_likes').upsert({story_id:st.id,user_id:user.id},{onConflict:'story_id,user_id'});
- if(result.error)return toast('Story like failed: '+result.error.message);
- await loadActiveStoryCounts();
+ const btn=$('storyLikeButton');if(btn)btn.disabled=true;
+ try{
+  const {data:existing,error:checkError}=await sb.from('story_likes').select('story_id').eq('story_id',st.id).eq('user_id',user.id).maybeSingle();
+  if(checkError){toast('Could not check story like: '+checkError.message);return;}
+  let result;
+  if(existing)result=await sb.from('story_likes').delete().eq('story_id',st.id).eq('user_id',user.id);
+  else result=await sb.from('story_likes').insert({story_id:st.id,user_id:user.id});
+  if(result.error){toast('Story like failed: '+result.error.message);return;}
+  if(btn){const liked=!existing;btn.classList.toggle('liked',liked);btn.textContent=liked?'♥':'♡';btn.setAttribute('aria-pressed',String(liked));}
+  await loadActiveStoryCounts();
+ }catch(e){toast('Story like failed: '+(e?.message||'Unknown error'));}
+ finally{if(btn)btn.disabled=false;}
 }
 async function replyActiveStory(){
  const st=activeStoryItems[activeStoryIndex];if(!st||!user)return showAuth();
@@ -212,7 +219,7 @@ async function renderActiveStory(){
   else{const im=document.createElement('img');im.src=url;im.alt='Story';c.append(im);}
  }else c.textContent=data.body||'🌸';
  const caption=$('storyCaption');
- caption.innerHTML='<div style="font-weight:700;margin-bottom:8px">'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div class="story-nav"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">‹ Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next ›</button></div><div class="story-counts" id="storyCounts">Loading likes and replies…</div><div class="story-action-row"><button id="storyLikeButton" class="story-like-btn" onclick="likeActiveStory()" aria-label="Like story">♡</button><div class="story-reply-wrap"><input id="storyReplyInput" class="story-reply-input" placeholder="Reply to story…" maxlength="500" onkeydown="if(event.key===\'Enter\'){event.preventDefault();replyActiveStory()}"><button class="story-send-btn" onclick="replyActiveStory()">Send</button></div></div>';
+ caption.innerHTML='<div style="font-weight:700;margin-bottom:8px">'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div class="story-nav"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">‹ Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next ›</button></div><div class="story-counts" id="storyCounts">Loading likes and replies…</div><div class="story-action-row"><button id="storyLikeButton" class="story-like-btn" onclick="likeActiveStory()" aria-label="Like story" aria-pressed="false">♡</button><div class="story-reply-wrap"><input id="storyReplyInput" class="story-reply-input" placeholder="Reply to story…" maxlength="500" onkeydown="if(event.key===\'Enter\'){event.preventDefault();replyActiveStory()}"><button class="story-send-btn" onclick="replyActiveStory()">Send</button></div></div>';
  await loadActiveStoryCounts();
 }
 async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
