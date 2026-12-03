@@ -404,10 +404,19 @@ async function banMember(id){
 }
 async function adminDeleteContent(table,id){
  if(!await verifyAdmin())return toast('Access denied');
- if(!confirm('Delete this content? This cannot be undone.'))return;
  if(!['posts','stories','post_comments'].includes(table))return;
- const {error}=await sb.from(table).delete().eq('id',id);
- toast(error?'Delete failed: '+error.message:'Content deleted');
+ const reason=prompt('Reason for hiding this content (minimum 3 characters):');
+ if(!reason||reason.trim().length<3)return;
+ const {error}=await sb.rpc('admin_set_content_visibility',{p_table:table,p_id:id,p_hidden:true,p_reason:reason.trim()});
+ toast(error?'Hide failed: '+error.message:'Content hidden from members; original data is preserved.');
+ if(!error)loadAdminContent(table);
+}
+async function adminRestoreContent(table,id){
+ if(!await verifyAdmin())return toast('Access denied');
+ if(!confirm('Restore this content so members can see it again?'))return;
+ const {error}=await sb.rpc('admin_set_content_visibility',{p_table:table,p_id:id,p_hidden:false,p_reason:null});
+ toast(error?'Restore failed: '+error.message:'Content restored.');
+ if(!error)loadAdminContent(table);
 }
 
 /* Phase 3: engagement, profile gallery, activity notifications and contact search. */
@@ -863,6 +872,7 @@ function openMessageActions(el){
  add('↩ Reply',replyToSelectedMessage);
  add('😊 React',showMessageReactions);
  add('🗑 Delete for me',deleteMessageForMe,true);
+ add('⚑ Report message',()=>{const selected=activeMessageAction;closeModal('messageActionsModal');if(selected)reportContent('message',selected.id);});
  if(owner===user?.id)add('↪ Unsend for everyone',unsendSelectedMessage,true);
  add('Cancel',()=>closeModal('messageActionsModal'));
  openModal('messageActionsModal');
@@ -1092,8 +1102,8 @@ async function loadAdminContent(table){
  const host=$('adminModeration');host.textContent='Loading '+table+'…';
  const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(60);
  if(error){host.textContent='Content unavailable: '+error.message;return;}
- host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><button class="primary" data-moderate-table="'+table+'" data-moderate-id="'+x.id+'">Delete content</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
- host.querySelectorAll('[data-moderate-id]').forEach(btn=>btn.addEventListener('click',()=>adminDeleteContent(btn.dataset.moderateTable,btn.dataset.moderateId)));
+ host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><div class="muted">'+(x.moderation_hidden_at?'Hidden':'Visible')+'</div><button class="primary" data-moderate-table="'+table+'" data-moderate-id="'+x.id+'" data-hidden="'+(x.moderation_hidden_at?'yes':'no')+'">'+(x.moderation_hidden_at?'Restore content':'Hide content')+'</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
+ host.querySelectorAll('[data-moderate-id]').forEach(btn=>btn.addEventListener('click',()=>btn.dataset.hidden==='yes'?adminRestoreContent(btn.dataset.moderateTable,btn.dataset.moderateId):adminDeleteContent(btn.dataset.moderateTable,btn.dataset.moderateId)));
 }
 
 async function reportActiveStory(){const st=activeStoryItems[activeStoryIndex];if(st)await reportContent('story',st.id);}
