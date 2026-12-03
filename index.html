@@ -54,7 +54,17 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 <section id="reels" class="page"><h3 class="sect">✿ Jamiatus Moments</h3><div id="reelFeed"></div><p class="hint">Reels uploaded by members will appear here.</p></section>
 <section id="messages" class="page"><div id="inbox"><h2 class="sect">✿ Messages</h2><p class="hint">Private conversations with people in the community.</p><p class="hint" role="note" style="background:#fff7e7;border:1px solid var(--gold);border-radius:9px;padding:9px"><b>Privacy Notice:</b> Messages are not end-to-end encrypted. Administrators can view messages.</p><input class="search" placeholder="⌕  Search messages" id="contactSearch"><div class="panel" id="contacts"><div class="status">Sign in to use messages.</div></div></div><div class="chat" id="chat"><div class="chathead"><button class="iconbtn" onclick="backInbox()">‹</button><div class="avatar" id="chatAvatar">🌸</div><div style="flex:1"><b id="chatName">Member</b><div class="muted" id="chatPresence" style="color:#d9eadc">Offline</div></div></div><div class="chatbody" id="chatBody"></div><div class="sendrow"><input id="chatInput" placeholder="Write a message…"><button onclick="sendMessage()">➤</button></div></div></section>
 <section id="alerts" class="page"><h2 class="sect">✿ Notifications</h2><div class="panel hint">Your likes, comments and new followers will appear here.</div></section>
-<section id="profile" class="page"><div class="profilecover"><div class="covertext">Ilm • Adab • Ikhlas</div></div><div class="profiletop"><div class="profilepic" id="profileAvatar">👤</div><button class="primary" onclick="editProfile()">✎ Edit Profile</button></div><h2 id="profileName" style="font:600 22px 'Playfair Display';margin:10px 0 2px">Your Name</h2><div class="muted" id="profileHandle">@username · Member</div><p id="profileBio" style="font-size:12px;line-height:1.6">Assalamu Alaikum! Sharing knowledge, kindness and beautiful moments. 🌿</p><div class="stats"><div><b id="postCount">0</b><small>Posts</small></div><button type="button" class="statbutton" onclick="showFollowList('followers')"><b id="followerCount">0</b><small>Followers</small></button><button type="button" class="statbutton" onclick="showFollowList('following')"><b id="followingCount">0</b><small>Following</small></button></div><div id="followList" class="panel" style="display:none;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b id="followListTitle">Followers</b><button onclick="closeFollowList()">Close</button></div><div id="followListItems"></div></div><div class="panel" id="aboutMadarsah" style="display:none"><b class="sect">✿ About Madarsah</b><p class="hint">🏫 Madarsah: Jamiatus Salehat<br>📍 Ghorighat, Tetariya, Jharkhand, India<br>🎓 Education: Aalimah / Moallamah</p></div><div class="tabs"><button class="active" onclick="profileTab('myPosts',this)">▦ Posts</button><button onclick="profileTab('myReels',this)">▷ Reels</button><button onclick="profileTab('saved',this)">♧ Saved</button></div><div id="myPosts" class="member-post-grid"></div><div id="myReels" style="display:none" class="member-post-grid"></div><div id="saved" style="display:none" class="hint panel">Your saved posts will appear here.</div><div class="panel" id="adminPanel" style="display:none"><div class="sect">✿ Admin Dashboard</div><p class="hint">Review new registrations and approve or reject membership requests.</p><div id="pendingMembers" class="hint">Loading requests…</div><div class="divider" style="height:1px;background:var(--line);margin:12px 0"></div><b class="sect">✿ Private Message Viewer</b><p class="hint">Admin-only view of recent community conversations. Use responsibly for safety and moderation.</p><button class="primary" onclick="loadAdminMessages()">Open Message Viewer</button><div id="adminMessages" class="hint" style="margin-top:10px"></div></div>
+<section id="profile" class="page"><div class="profilecover"><div class="covertext">Ilm • Adab • Ikhlas</div></div><div class="profiletop"><div class="profilepic" id="profileAvatar">👤</div><button class="primary" onclick="editProfile()">✎ Edit Profile</button></div><h2 id="profileName" style="font:600 22px 'Playfair Display';margin:10px 0 2px">Your Name</h2><div class="muted" id="profileHandle">@username · Member</div><p id="profileBio" style="font-size:12px;line-height:1.6">Assalamu Alaikum! Sharing knowledge, kindness and beautiful moments. 🌿</p><div class="stats"><div><b id="postCount">0</b><small>Posts</small></div><button type="button" class="statbutton" onclick="showFollowList('followers')"><b id="followerCount">0</b><small>Followers</small></button><button type="button" class="statbutton" onclick="showFollowList('following')"><b id="followingCount">0</b><small>Following</small></button></div><div id="followList" class="panel" style="display:none;margin:10px 0"><div style="display:flex;justify-content:space-between;align-items:center"><b id="followListTitle">Followers</b><button onclick="closeFollowList()">Close</button></div><div id="followListItems"></div></div><div class="panel" id="aboutMadarsah" style="display:none"><b class="sect">✿ About Madarsah</b><p class="hint">🏫 Madarsah: Jamiatus Salehat<br>📍 Ghorighat, Tetariya, Jharkhand, India<br>🎓 Education: Aalimah / Moallamah</p></div><div class="tabs"><button class="active" onclick="profileTab('myPosts',this)">▦ Posts</button><button onclick="profileTab('myReels',this)">▷ Reels</button><button onclick="profileTab('saved',this)">♧ Saved</button></div><div id="myPosts" class="member-post-grid"></div><div id="myReels" style="display:none" class="member-post-grid"></div><div id="saved" style="display:none" class="hint panel">Your saved posts will appear here.</div><div class="panel" id="adminPanel" style="display:none"><div class="sect">✿ Admin Dashboard</div><p class="hint">Review new registrations and approve or reject membership requests.</p><div id="pendingMembers" class="hint">Loading requests…</div><div class="divider" style="height:1px;background:var(--line);margin:12px 0"></div><b class="sect">✿ Private Message Viewer</b><p class="hint">Admin-only view of recent community conversations. Use responsibly for safety and moderation.</p><button class="primary" onclick="loadAdminMessages()">Open Message Viewer</button><div id="adminMessages" class="hint" style="margin-top:10px"></div>
+<div class="divider" style="height:1px;background:var(--line);margin:12px 0"></div>
+<b class="sect">✿ Moderation Centre</b>
+<div id="adminStats" class="stats"><div><b>—</b><small>Members</small></div><div><b>—</b><small>Posts</small></div><div><b>—</b><small>Reports</small></div></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+<button class="primary" onclick="loadAdminDashboard()">Refresh dashboard</button>
+<button class="field" style="width:auto" onclick="loadAdminReports()">Reports</button>
+<button class="field" style="width:auto" onclick="loadAdminUsers()">Members</button>
+</div>
+<div id="adminModeration" class="hint">Open the dashboard to review reports and members.</div>
+</div>
 <div class="panel"><div class="sect">⚙ Account & Settings</div><button class="field" onclick="showAuth()">Sign in / Create account</button><button class="field" onclick="toast('Privacy settings will be available after account setup')">🔒 Privacy & Security</button><button class="field" onclick="signOut()">↪ Log out</button></div></section>
 <nav class="bottom"><button class="active" data-page="home" onclick="go('home',this)"><b>⌂</b>Home</button><button data-page="reels" onclick="go('reels',this)"><b>▷</b>Reels</button><button data-page="messages" onclick="go('messages',this)"><b>☏</b><span id="messageBadge" class="notification-badge">0</span>Messages</button><button data-page="alerts" onclick="go('alerts',this)"><b>♧</b><span id="notificationBadge" class="notification-badge">0</span>Notifications</button><button data-page="profile" id="profileNavButton" onclick="go('profile',this)"><b id="profileNavIcon">♙</b><span>Profile</span></button></nav>
 <div class="status" id="globalStatus">Ilm • Adab • Ikhlas　❀</div></main>
@@ -344,6 +354,58 @@ async function loadAdminMessages(){
  if(error){panel.textContent='Could not load messages: '+error.message;return;}
  if(!data||!data.length){panel.textContent='No messages found.';return;}
  panel.innerHTML=data.map(m=>'<div class="panel" style="margin:7px 0"><div class="muted"><b>'+esc(m.sender?.full_name||'Member')+'</b> → <b>'+esc(m.receiver?.full_name||'Member')+'</b> · '+esc(new Date(m.created_at).toLocaleString())+'</div><div style="white-space:pre-wrap;margin-top:6px">'+esc(m.body||'')+'</div></div>').join('');
+}
+
+/* Admin moderation centre: all actions require the existing server-side admin RLS checks. */
+async function verifyAdmin(){
+ if(!user||!sb)return false;
+ const {data,error}=await sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ return !error&&!!data;
+}
+async function loadAdminDashboard(){
+ const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
+ const [u,p,r]=await Promise.all([
+  sb.from('profiles').select('id',{count:'exact',head:true}),
+  sb.from('posts').select('id',{count:'exact',head:true}),
+  sb.from('content_reports').select('id',{count:'exact',head:true}).eq('status','pending')
+ ]);
+ $('adminStats').innerHTML='<div><b>'+(u.count??'—')+'</b><small>Members</small></div><div><b>'+(p.count??'—')+'</b><small>Posts / Reels</small></div><div><b>'+(r.count??'—')+'</b><small>Pending reports</small></div>';
+ await loadAdminReports();
+}
+async function loadAdminReports(){
+ const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
+ host.textContent='Loading reports…';
+ const {data,error}=await sb.from('content_reports').select('id,reporter_id,target_type,target_id,reported_user_id,reason,details,status,created_at,reporter:profiles!content_reports_reporter_id_fkey(full_name,username),reported:profiles!content_reports_reported_user_fk(full_name,username)').order('created_at',{ascending:false}).limit(50);
+ if(error){host.textContent='Reports unavailable: '+error.message;return;}
+ if(!data?.length){host.textContent='No reports found.';return;}
+ host.innerHTML=data.map(x=>'<div class="panel"><b>'+esc(x.target_type)+' report · '+esc(x.reason)+'</b><div class="muted">By '+esc(x.reporter?.full_name||'Member')+' (@'+esc(x.reporter?.username||'member')+') · '+esc(new Date(x.created_at).toLocaleString())+'</div><div class="muted">Reported: '+esc(x.reported?.full_name||'Content/user')+' · Status: '+esc(x.status)+'</div><p>'+esc(x.details||'No extra details')+'</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" onclick="setReportStatus(\''+x.id+'\',\'reviewing\')">Reviewing</button><button class="field" style="width:auto" onclick="setReportStatus(\''+x.id+'\',\'resolved\')">Resolve</button><button class="field" style="width:auto" onclick="setReportStatus(\''+x.id+'\',\'dismissed\')">Dismiss</button></div></div>').join('');
+}
+async function setReportStatus(id,status){
+ if(!await verifyAdmin())return toast('Access denied');
+ const {error}=await sb.from('content_reports').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',id);
+ toast(error?'Report update failed: '+error.message:'Report updated');if(!error)loadAdminReports();
+}
+async function loadAdminUsers(){
+ const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
+ host.textContent='Loading members…';
+ const {data,error}=await sb.from('profiles').select('id,full_name,username,approval_status,created_at').order('created_at',{ascending:false}).limit(60);
+ if(error){host.textContent='Members unavailable: '+error.message;return;}
+ host.innerHTML=(data||[]).map(x=>'<div class="contact"><div class="who"><b>'+esc(x.full_name||'Member')+'</b><div class="muted">@'+esc(x.username||'member')+' · '+esc(x.approval_status||'')+'</div></div><button class="field" style="width:auto" onclick="banMember(\''+x.id+'\')">Ban</button></div>').join('')||'No members.';
+}
+async function banMember(id){
+ if(!await verifyAdmin())return toast('Access denied');
+ const reason=prompt('Ban reason (required):');if(!reason||reason.trim().length<3)return;
+ const choice=prompt('Enter 7 for 7-day ban, or permanent for permanent ban:','7');if(!choice)return;
+ const expires_at=choice.toLowerCase()==='permanent'?null:new Date(Date.now()+7*86400000).toISOString();
+ const {error}=await sb.from('admin_bans').insert({user_id:id,reason:reason.trim(),expires_at,created_by:user.id});
+ toast(error?'Ban failed: '+error.message:'Ban recorded');if(!error)loadAdminUsers();
+}
+async function adminDeleteContent(table,id){
+ if(!await verifyAdmin())return toast('Access denied');
+ if(!confirm('Delete this content? This cannot be undone.'))return;
+ if(!['posts','stories','post_comments'].includes(table))return;
+ const {error}=await sb.from(table).delete().eq('id',id);
+ toast(error?'Delete failed: '+error.message:'Content deleted');
 }
 
 /* Phase 3: engagement, profile gallery, activity notifications and contact search. */
