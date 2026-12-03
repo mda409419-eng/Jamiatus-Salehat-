@@ -138,6 +138,13 @@ async function saveProfile(){
  let {error}=await sb.from('profiles').update(patch).eq('id',user.id);toast(error?error.message:'Profile saved');if(!error){closeModal('editModal');$('avatarFile').value='';await loadProfile();}
 }
 function profileTab(id,b){['myPosts','myPhotos','saved'].forEach(x=>$(x).style.display=x===id?'block':'none');document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+async function followBackFromAlert(id,button){
+ if(!user)return showAuth();
+ await setFollowButton(id,button);
+ if(button.dataset.following==='yes'){button.textContent='Following';button.disabled=true;return;}
+ await toggleFollow(id,button);
+ if(button.dataset.following==='yes')button.disabled=true;
+}
 async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No other members yet.</p>'}
 async function openChat(id,name){currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';$('chatName').textContent=name;await loadMessages()}
 function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null}
@@ -290,10 +297,10 @@ async function loadNotifications(){
  if(ids.length){requests.push(sb.from('post_likes').select('created_at,post_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50));requests.push(sb.from('post_comments').select('created_at,post_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50));}
  const results=await Promise.all(requests),follows=results[0];
  if(follows.error){host.innerHTML='<p class="hint">Could not load follower notifications: '+esc(follows.error.message)+'</p>';return;}
- const items=(follows.data||[]).map(x=>({created_at:x.created_at,kind:'followed you',name:x.follower?.full_name||x.follower?.username||'A member'}));
+ const items=(follows.data||[]).map(x=>({created_at:x.created_at,kind:'followed you',name:x.follower?.full_name||x.follower?.username||'A member',followerId:x.follower?.id}));
  if(ids.length){const likes=results[1],comments=results[2];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity. Check likes/comments read policies.</p>';return;}items.push(...(likes.data||[]).map(x=>({...x,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));}
  items.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- host.innerHTML='<h2 class="sect">✿ Notifications</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.name)+'</b> '+x.kind+(x.body?': '+esc(x.body):'')+'<div class="muted">'+ago(x.created_at)+'</div></div>').join('')||'<div class="panel hint">No activity yet. New followers, likes and comments will appear here.</div>');
+ host.innerHTML='<h2 class="sect">✿ Notifications</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.name)+'</b> '+x.kind+(x.body?': '+esc(x.body):'')+(x.followerId?'<button class="followbtn" style="float:right" onclick="followBackFromAlert(\''+x.followerId+'\',this)">Follow Back</button>':'')+'<div class="muted">'+ago(x.created_at)+'</div></div>').join('')||'<div class="panel hint">No activity yet. New followers, likes and comments will appear here.</div>');
 }
 async function loadContacts(){
  if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return;}
@@ -332,9 +339,16 @@ async function showFollowList(kind){
 function closeFollowList(){$('followList').style.display='none'}
 async function setFollowButton(id,button){
  if(!user||id===user.id){button.style.display='none';return;}
- const {data,error}=await sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle();
- if(error){button.textContent='Unavailable';button.disabled=true;return;}
- button.textContent=data?'Following':'Follow';button.classList.toggle('following',!!data);button.dataset.following=data?'yes':'no';
+ const [mine,theirs]=await Promise.all([
+  sb.from('follows').select('follower_id').eq('follower_id',user.id).eq('following_id',id).maybeSingle(),
+  sb.from('follows').select('follower_id').eq('follower_id',id).eq('following_id',user.id).maybeSingle()
+ ]);
+ if(mine.error||theirs.error){button.textContent='Unavailable';button.disabled=true;return;}
+ const following=!!mine.data, followsYou=!!theirs.data;
+ button.textContent=following?'Following':(followsYou?'Follow Back':'Follow');
+ button.classList.toggle('following',following);
+ button.dataset.following=following?'yes':'no';
+ button.dataset.followsyou=followsYou?'yes':'no';
 }
 async function toggleFollow(id,button){
  if(!user)return showAuth();if(id===user.id)return toast('You cannot follow yourself.');
@@ -346,6 +360,10 @@ async function toggleFollow(id,button){
   const {error}=await sb.from('follows').insert({follower_id:user.id,following_id:id});
   if(error&&error.code!=='23505'){toast(error.message);button.disabled=false;return;}
  }
- button.disabled=false;await setFollowButton(id,button);await getFollowCounts(user.id);toast(button.dataset.following==='yes'?'Following':'Unfollowed');
+ button.disabled=false;
+ await setFollowButton(id,button);
+ await getFollowCounts(user.id);
+ const label=button.textContent;
+ toast(label==='Following'?'You are now following this member.':label==='Follow Back'?'Follow them back.':'Unfollowed.');
 }
 </script></body></html>
