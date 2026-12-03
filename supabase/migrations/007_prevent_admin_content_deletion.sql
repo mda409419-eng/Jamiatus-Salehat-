@@ -80,4 +80,23 @@ create trigger prevent_admin_delete_comments
 before delete on public.post_comments
 for each row execute function public.prevent_admin_content_delete();
 
+
+
+-- Restrict policy helpers to the roles that actually use them.
+-- is_jamiatus_admin() and is_jamiatus_approved() are only used by authenticated
+-- member/Admin policies. Do not expose these SECURITY DEFINER helpers to anon.
+revoke all on function public.is_jamiatus_admin() from public;
+grant execute on function public.is_jamiatus_admin() to authenticated;
+
+revoke all on function public.is_jamiatus_approved() from public;
+grant execute on function public.is_jamiatus_approved() to authenticated;
+
+-- Trigger functions are invoked by their attached triggers, not by client RPC.
+-- Remove direct EXECUTE access while preserving the triggers themselves.
+revoke all on function public.audit_admin_ban_change() from public;
+revoke all on function public.audit_admin_content_delete() from public;
+revoke all on function public.audit_content_report_review() from public;
+revoke all on function public.audit_profile_approval_change() from public;
+revoke all on function public.prevent_admin_content_delete() from public;
+
 commit;
