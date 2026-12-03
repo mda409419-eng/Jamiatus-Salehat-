@@ -83,7 +83,8 @@ begin
     select to_jsonb(c), c.user_id into v_snapshot, v_reported_user
     from public.post_comments c where c.id = p_target_id;
   elsif p_target_type = 'message' then
-    select to_jsonb(m), m.sender_id into v_snapshot, v_reported_user
+    select to_jsonb(m), case when m.sender_id = auth.uid() then m.receiver_id else m.sender_id end
+      into v_snapshot, v_reported_user
     from public.messages m
     where m.id = p_target_id and (m.sender_id = auth.uid() or m.receiver_id = auth.uid());
   else
