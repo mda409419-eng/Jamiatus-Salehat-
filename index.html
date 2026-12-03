@@ -220,4 +220,90 @@ async function loadAdminMessages(){
  if(!data||!data.length){panel.textContent='No messages found.';return;}
  panel.innerHTML=data.map(m=>'<div class="panel" style="margin:7px 0"><div class="muted"><b>'+esc(m.sender?.full_name||'Member')+'</b> → <b>'+esc(m.receiver?.full_name||'Member')+'</b> · '+esc(new Date(m.created_at).toLocaleString())+'</div><div style="white-space:pre-wrap;margin-top:6px">'+esc(m.body||'')+'</div></div>').join('');
 }
+
+/* Phase 3: engagement, profile gallery, activity notifications and contact search. */
+async function loadFeed(){
+ if(!sb){$('feed').innerHTML='<div class="post"><div class="caption">Welcome to Jamiatus Salehat 🌿</div><div class="square art1"><div><div style="font-size:75px">🕌</div><b style="font:22px Georgia">Ilm • Adab • Ikhlas</b><div>❀ ✧ ❀</div></div></div><p class="hint">Connect Supabase to publish and load real member posts.</p></div>';return;}
+ const {data,error}=await sb.from('posts').select('*,profiles:profiles!posts_user_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(50);
+ if(error){$('feed').innerHTML='<div class="status">'+esc(error.message)+'</div>';return;}
+ const cards=await Promise.all((data||[]).map(async p=>{
+  const [url,likes,comments,mine]=await Promise.all([
+   p.media_url?mediaUrl(p.media_url):Promise.resolve(''),
+   sb.from('post_likes').select('*',{count:'exact',head:true}).eq('post_id',p.id),
+   sb.from('post_comments').select('*',{count:'exact',head:true}).eq('post_id',p.id),
+   user?sb.from('post_likes').select('post_id').eq('post_id',p.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null})
+  ]);
+  const liked=!!mine.data;
+  return '<article class="post"><div class="author"><div class="avatar">🌿</div><div class="who"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div>'+(url?(p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">'):'')+'<div class="actions"><button onclick="likePost(\''+p.id+'\')">'+(liked?'♥':'♡')+' '+(likes.count||0)+' Like</button><button onclick="commentPost(\''+p.id+'\')">◯ Comment ('+(comments.count||0)+')</button><button onclick="viewComments(\''+p.id+'\')">View comments</button></div><div id="comments-'+p.id+'"></div></article>';
+ })).join('');
+ $('feed').innerHTML=cards||'<div class="status">No posts yet. Be the first to share something!</div>';
+ await loadStories();
+}
+async function likePost(id){
+ if(!user)return showAuth();
+ const {data:existing,error:checkError}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();
+ if(checkError)return toast(checkError.message);
+ if(existing)return toast('You have already liked this post.');
+ const {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});
+ if(error)toast(error.message);else await loadFeed();
+}
+async function commentPost(id){
+ if(!user)return showAuth();
+ const state=await membershipState();if(!state.approved)return toast('Account approval is required to comment.');
+ const body=prompt('Write your comment');if(!body||!body.trim())return;
+ const {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body:body.trim()});
+ if(error)toast(error.message);else{toast('Comment added');await loadFeed();await viewComments(id);}
+}
+async function viewComments(id){
+ const target=$('comments-'+id);if(!target)return;
+ target.textContent='Loading comments…';
+ const {data,error}=await sb.from('post_comments').select('id,body,created_at,profiles:profiles!post_comments_user_id_fkey(full_name)').eq('post_id',id).order('created_at',{ascending:true}).limit(50);
+ if(error){target.textContent='Comments unavailable: '+error.message;return;}
+ target.innerHTML=(data||[]).map(x=>'<div style="border-top:1px solid var(--line);padding:7px 2px"><b>'+esc(x.profiles?.full_name||'Member')+'</b><div>'+esc(x.body||'')+'</div><small class="muted">'+ago(x.created_at)+'</small></div>').join('')||'<p class="hint">No comments yet.</p>';
+}
+async function loadProfile(){
+ if(!user||!sb)return;
+ const {data,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
+ if(error||!data)return;
+ $('profileName').textContent=data.full_name||'Member';
+ $('profileHandle').textContent='@'+(data.username||'member')+' · Member';
+ $('profileBio').textContent=data.bio||'Ilm • Adab • Ikhlas';
+ const avatar=data.avatar_url?await mediaUrl(data.avatar_url):'';
+ $('profileAvatar').innerHTML=avatar?'<img src="'+esc(avatar)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':'👤';
+ const {data:posts,count,error:postError}=await sb.from('posts').select('id,body,media_url,media_type,created_at',{count:'exact'}).eq('user_id',user.id).order('created_at',{ascending:false}).limit(30);
+ $('postCount').textContent=count||0;
+ if(postError){$('myPosts').textContent=postError.message;return;}
+ $('myPosts').innerHTML=(posts||[]).map(p=>'<div class="post"><div class="caption">'+esc(p.body||'')+'</div>'+(p.media_type==='video'?'🎬 Video post':p.media_type==='image'?'📷 Photo post':'')+' <span class="muted">'+ago(p.created_at)+'</span></div>').join('')||'<p class="hint">You have not published any posts yet.</p>';
+ const photos=(posts||[]).filter(p=>p.media_type==='image'&&p.media_url);
+ $('myPhotos').innerHTML='';
+ for(const p of photos){const url=await mediaUrl(p.media_url);if(url){const img=document.createElement('img');img.src=url;img.alt='Your photo';img.loading='lazy';img.style='width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px';$('myPhotos').append(img);}}
+}
+async function loadNotifications(){
+ const host=$('alerts');if(!user||!sb){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Sign in to view activity on your posts.</p>';return;}
+ host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Loading your post activity…</p>';
+ const {data:posts,error}=await sb.from('posts').select('id,body').eq('user_id',user.id).limit(100);
+ if(error){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">'+esc(error.message)+'</p>';return;}
+ const ids=(posts||[]).map(p=>p.id);
+ if(!ids.length){host.innerHTML='<h2 class="sect">✿ Notifications</h2><div class="panel hint">Activity on your posts will appear here.</div>';return;}
+ const [likes,comments]=await Promise.all([
+  sb.from('post_likes').select('created_at,post_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50),
+  sb.from('post_comments').select('created_at,post_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).order('created_at',{ascending:false}).limit(50)
+ ]);
+ if(likes.error||comments.error){host.innerHTML='<h2 class="sect">✿ Notifications</h2><p class="hint">Activity could not be loaded. Check Supabase read policies for likes and comments.</p>';return;}
+ const items=[...(likes.data||[]).map(x=>({...x,kind:'liked'})),...(comments.data||[]).map(x=>({...x,kind:'commented'}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+ host.innerHTML='<h2 class="sect">✿ Notifications</h2>'+(items.map(x=>'<div class="panel"><b>'+esc(x.profiles?.full_name||'A member')+'</b> '+x.kind+' on your post'+(x.kind==='commented'?': '+esc(x.body||''):'')+'<div class="muted">'+ago(x.created_at)+'</div></div>').join('')||'<div class="panel hint">No activity on your posts yet.</div>');
+}
+async function loadContacts(){
+ if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return;}
+ const state=await membershipState();
+ if(!state.approved){$('contacts').innerHTML='<p class="hint">Your registration is waiting for admin approval. Messaging will unlock after approval.</p>';return;}
+ const {data,error}=await sb.from('profiles').select('id,full_name,username').eq('approval_status','approved').neq('id',user.id).order('full_name').limit(100);
+ if(error){$('contacts').textContent=error.message;return;}
+ const q=($('contactSearch')?.value||'').trim().toLowerCase();
+ const filtered=(data||[]).filter(p=>(p.full_name||'').toLowerCase().includes(q)||(p.username||'').toLowerCase().includes(q));
+ $('contacts').innerHTML=filtered.map(p=>'<div class="contact" onclick="openChat(\''+p.id+'\',\''+esc(p.full_name||'Member')+'\')"><div class="avatar">🌸</div><div class="who"><b>'+esc(p.full_name||'Member')+'</b><div class="muted">@'+esc(p.username||'member')+'</div></div><span class="badge">Message</span></div>').join('')||'<p class="hint">No matching approved members.</p>';
+}
+const previousGo=go;
+go=function(p,b){previousGo(p,b);if(p==='reels')loadReels();if(p==='alerts')loadNotifications();if(p==='profile'&&user)loadProfile();};
+$('contactSearch')?.addEventListener('input',()=>loadContacts());
 </script></body></html>
