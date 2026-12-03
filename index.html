@@ -44,7 +44,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 .sendrow button{width:46px;height:46px;min-width:46px;border:0;border-radius:50%;background:linear-gradient(145deg,#0b7048,#06452d);color:#fff;font-size:19px;box-shadow:0 4px 10px #07563835;transition:transform .15s,box-shadow .15s}
 .sendrow button:active{transform:scale(.94);box-shadow:0 2px 5px #07563825}
 .story-reply-card{display:flex;align-items:center;gap:10px;min-width:190px;max-width:260px;padding:7px;border:1px solid #c7d9c8;border-radius:12px;background:#ffffffb8;cursor:pointer;margin-bottom:7px}.story-reply-card:active{transform:scale(.985)}.story-reply-thumb{width:54px;height:68px;flex:0 0 54px;object-fit:cover;border-radius:7px;background:#dce8dc}.story-reply-thumb.video,.story-reply-thumb.unavailable{display:grid;place-items:center;font-size:21px;color:#fff;background:linear-gradient(145deg,#075638,#b49a5b)}.story-reply-info{display:flex;flex-direction:column;gap:5px;min-width:0}.story-reply-info small{font-size:10px;color:#54735b}.story-reply-info b{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.story-reply-text{white-space:pre-wrap;overflow-wrap:anywhere}@media(prefers-reduced-motion:no-preference){.bubble{animation:chatBubbleIn .18s ease-out both}@keyframes chatBubbleIn{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
-.content-menu-trigger{margin-left:auto;border:0;background:transparent;color:inherit;font-size:23px;line-height:1;padding:5px 10px;border-radius:50%;cursor:pointer}.menu-option{display:flex;width:100%;align-items:center;gap:12px;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px;border-radius:9px}.menu-option.danger{color:#b42318}.story-menu-trigger{float:right;border:1px solid #c7d9c8;background:#fff;color:#173b29;border-radius:50%;width:36px;height:36px;font-size:22px}.menu-option{display:flex;width:100%;align-items:center;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px}.menu-option.danger{color:#b42318}.bubble{user-select:none;-webkit-user-select:none;touch-action:pan-y}</style></head><body><main class="app">
+.content-menu-trigger{margin-left:auto;border:0;background:transparent;color:inherit;font-size:23px;line-height:1;padding:5px 10px;border-radius:50%;cursor:pointer}.menu-option{display:flex;width:100%;align-items:center;gap:12px;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px;border-radius:9px}.menu-option.danger{color:#b42318}.story-menu-trigger{float:right;border:1px solid #c7d9c8;background:#fff;color:#173b29;border-radius:50%;width:36px;height:36px;font-size:22px}.menu-option{display:flex;width:100%;align-items:center;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px}.menu-option.danger{color:#b42318}.message-reactions{display:flex;gap:4px;margin-top:5px;font-size:16px}.bubble{user-select:none;-webkit-user-select:none;touch-action:pan-y}</style></head><body><main class="app">
 <header class="top"><div class="topactions"><button class="iconbtn" onclick="showAuth()">♙</button><button class="iconbtn search-launch" aria-label="Search members" onclick="openSearch()"><span>⌕</span></button></div><span class="flower f1">🌿🌼</span><span class="flower f2">🌼🌿</span><span class="flower f3">🌸</span><span class="flower f4">🌸</span><div class="plaque"><div class="brand">Jamiatus Salehat ✦</div><div class="address">⌖ Ghorighat, Chatra, Jharkhand</div></div></header>
 <div class="compose"><button onclick="openComposer('post')"><span class="ci">✎</span>Create<br>Post</button><button onclick="openComposer('reel')"><span class="ci">▷</span>Create<br>Reel</button><button onclick="openComposer('story')"><span class="ci">◉</span>Add<br>Story</button><button onclick="openComposer('photo')"><span class="ci">▧</span>Photo<br>Post</button></div>
 <div class="orn">❀ ✧ ❀ ✧ ❀</div>
@@ -537,7 +537,12 @@ async function loadMessages(){
  if(!currentChat)return;
  const {data,error}=await sb.from('messages').select('*,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+currentChat+'),and(sender_id.eq.'+currentChat+',receiver_id.eq.'+user.id+')').order('created_at');
  if(error){$('chatBody').textContent=error.message;return;}
- const rows=data||[],incoming=rows.filter(m=>m.receiver_id===user.id);
+ const allRows=data||[];
+ const hidden=await sb.from('message_hidden_users').select('message_id').eq('user_id',user.id);
+ const hiddenIds=new Set(hidden.error?[]:(hidden.data||[]).map(x=>x.message_id));
+ const rows=allRows.filter(m=>!hiddenIds.has(m.id)),incoming=rows.filter(m=>m.receiver_id===user.id);
+ const reactionResult=rows.length?await sb.from('message_reactions').select('message_id,emoji,user_id').in('message_id',rows.map(m=>m.id)):({data:[],error:null});
+ const reactionMap=new Map();if(!reactionResult.error)for(const r of reactionResult.data||[]){if(!reactionMap.has(r.message_id))reactionMap.set(r.message_id,[]);reactionMap.get(r.message_id).push(r);}
  if(incoming.length){
   const delivered=await sb.from('message_deliveries').upsert(incoming.map(m=>({message_id:m.id,user_id:user.id})),{onConflict:'message_id,user_id'});
   if(delivered.error)console.warn('Delivery receipt:',delivered.error.message);
@@ -568,7 +573,8 @@ async function loadMessages(){
    const media=url?(st?.media_type==='video'?'<div class="story-reply-thumb video">▶</div>':'<img class="story-reply-thumb" src="'+esc(url)+'" alt="Story">'):'<div class="story-reply-thumb unavailable">Story</div>';
    content='<div class="story-reply-card" role="button" tabindex="0" onclick="viewStory(\''+esc(storyId)+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();viewStory(\''+esc(storyId)+'\')}">'+media+'<div class="story-reply-info"><small>↗ Replied to your story</small><b>'+esc(st?.body||'Your story')+'</b></div></div><div class="story-reply-text">'+esc(replyText)+'</div>';
   }else content=esc(raw);
-  return '<div class="bubble '+(m.sender_id===user.id?'me':'')+'" data-message-id="'+m.id+'" data-message-owner="'+m.sender_id+'" data-message-body="'+esc(raw).replace(/"/g,'&quot;')+'" oncontextmenu="event.preventDefault();openMessageActions(this)" ontouchstart="startMessagePress(this)" ontouchend="cancelMessagePress()" ontouchmove="cancelMessagePress()" onmousedown="startMessagePress(this)" onmouseup="cancelMessagePress()" onmouseleave="cancelMessagePress()">'+content+(m.sender_id===user.id?'<small class="muted" style="display:block;text-align:right">'+status+'</small>':'')+'</div>';
+  const reactions=reactionMap.get(m.id)||[],reactionHtml=reactions.length?'<div class="message-reactions">'+reactions.map(r=>'<span>'+esc(r.emoji)+'</span>').join('')+'</div>':'';
+  return '<div class="bubble '+(m.sender_id===user.id?'me':'')+'" data-message-id="'+m.id+'" data-message-owner="'+m.sender_id+'" data-message-body="'+esc(raw).replace(/"/g,'&quot;')+'" oncontextmenu="event.preventDefault();openMessageActions(this)" ontouchstart="startMessagePress(this)" ontouchend="cancelMessagePress()" ontouchmove="cancelMessagePress()" onmousedown="startMessagePress(this)" onmouseup="cancelMessagePress()" onmouseleave="cancelMessagePress()">'+content+reactionHtml+(m.sender_id===user.id?'<small class="muted" style="display:block;text-align:right">'+status+'</small>':'')+'</div>';
  }).join('');
  $('chatBody').scrollTop=$('chatBody').scrollHeight;
  await refreshMessageBadge();if(typeof loadContacts==='function')await loadContacts();await refreshChatPresence();
@@ -777,6 +783,7 @@ function openMessageActions(el){
  const add=(label,fn,danger)=>{const b=document.createElement('button');b.className='menu-option'+(danger?' danger':'');b.textContent=label;b.onclick=fn;host.appendChild(b);};
  add('↩ Reply',replyToSelectedMessage);
  add('😊 React',showMessageReactions);
+ add('🗑 Delete for me',deleteMessageForMe,true);
  if(owner===user?.id)add('↪ Unsend for everyone',unsendSelectedMessage,true);
  add('Cancel',()=>closeModal('messageActionsModal'));
  openModal('messageActionsModal');
@@ -799,6 +806,12 @@ async function reactToSelectedMessage(emoji){
  const {error}=await sb.from('message_reactions').upsert({message_id:activeMessageAction.id,user_id:user.id,emoji},{onConflict:'message_id,user_id'});
  if(error)return toast('Reaction failed: '+error.message);
  closeModal('messageActionsModal');await loadMessages();
+}
+async function deleteMessageForMe(){
+ if(!activeMessageAction||!user)return showAuth();
+ const {error}=await sb.from('message_hidden_users').upsert({message_id:activeMessageAction.id,user_id:user.id},{onConflict:'message_id,user_id'});
+ if(error)return toast('Delete for me failed: '+error.message);
+ closeModal('messageActionsModal');await loadMessages();toast('Message hidden from your chat.');
 }
 async function unsendSelectedMessage(){
  if(!activeMessageAction||!user)return showAuth();
