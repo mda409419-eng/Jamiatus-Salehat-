@@ -67,7 +67,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 const $=id=>document.getElementById(id);let sb=null,user=null,currentChat=null,composeKind='post';
 if(window.supabase&&window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPABASE_URL.includes('YOUR_'))sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
 function toast(s){$('globalStatus').textContent=s}
-function go(p,b){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');if(p==='messages'){loadContacts();refreshMessageBadge();}if(p==='profile')loadProfile()}
+function go(p,b){if(!['home','reels','messages','alerts','profile'].includes(p))p='home';document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));const navButton=b||document.querySelector('.bottom button[data-page="'+p+'"]');if(navButton)navButton.classList.add('active');try{history.replaceState(null,'','#'+p);}catch(e){}if(p==='messages'){loadContacts();refreshMessageBadge();}if(p==='profile')loadProfile()}
 function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}
 let pendingPhone=null;
 function showAuth(){openModal('authModal');updateAuthFields()}
@@ -214,7 +214,7 @@ async function saveProfile(){
  const file=$('avatarFile').files[0];if(file){try{if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Profile photo must be JPG, PNG or WEBP.');patch.avatar_url=await uploadCommunityFile(file,'avatars');}catch(e){return toast(e.message);}}
  let {error}=await sb.from('profiles').update(patch).eq('id',user.id);toast(error?error.message:'Profile saved');if(!error){closeModal('editModal');$('avatarFile').value='';await loadProfile();}
 }
-function profileTab(id,b){['myPosts','myReels','saved','memberProfilePosts','memberProfileReels'].forEach(x=>{const el=$(x);if(el)el.style.display=x===id?'block':'none'});document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+function profileTab(id,b){['myPosts','myReels','saved','memberProfilePosts','memberProfileReels'].forEach(x=>{const el=$(x);if(el)el.style.display=x===id?(x==='saved'?'block':'grid'):'none'});const tabs=b?.parentElement;if(tabs){tabs.querySelectorAll('button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}}
 async function followBackFromAlert(id,button){
  if(!user)return showAuth();
  await setFollowButton(id,button);
@@ -675,6 +675,7 @@ async function searchMembers(){
  }
 }
 document.addEventListener('input',event=>{if(event.target?.id==='memberSearchInput'){clearTimeout(memberSearchTimer);memberSearchTimer=setTimeout(searchMembers,250);}});
+const savedPage=(location.hash||'').slice(1);if(['home','reels','messages','alerts','profile'].includes(savedPage))go(savedPage);
 </script>
 <div id="memberProfileModal" class="profile-modal"><div class="profile-sheet"><div id="memberProfileContent"></div></div></div>
 <div id="memberPostViewer" class="profile-modal"><div id="memberPostViewerBody" class="profile-sheet"></div></div>
