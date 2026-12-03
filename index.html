@@ -419,8 +419,10 @@ async function loadProfile(){
  $('profileName').textContent=data.full_name||'Member';
  $('profileHandle').textContent='@'+(data.username||'member')+' · Member';
  $('profileBio').textContent=data.bio||'Ilm • Adab • Ikhlas';
- const avatar=data.avatar_url?await mediaUrl(data.avatar_url):'';
- $('profileAvatar').innerHTML=avatar?'<img src="'+esc(avatar)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':'👤';
+ let avatar='';
+ try{avatar=data.avatar_url?await mediaUrl(data.avatar_url):'';}catch(e){console.warn('Profile avatar URL failed:',e);}
+ $('profileAvatar').innerHTML=avatar?'<img src="'+esc(avatar)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%" onerror="this.parentElement.textContent=\'👤\'">':'👤';
+ updateProfileNavAvatar(avatar);
  const {data:posts,count,error:postError}=await sb.from('posts').select('id,body,media_url,media_type,created_at',{count:'exact'}).eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
  $('postCount').textContent=count||0;
  if(postError){$('myPosts').textContent=postError.message;return;}
