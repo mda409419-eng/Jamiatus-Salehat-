@@ -339,7 +339,7 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                                     finally { publishing = false }
                                 }
                             },
-                            enabled = draft.isNotBlank() && !publishing
+                            enabled = (draft.isNotBlank() || selectedPostMedia != null) && !publishing
                         ) { Text(if (publishing) "Publishing…" else "Publish post") }
                         Spacer(Modifier.size(8.dp))
                         OutlinedTextField(storyDraft, { storyDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a 24-hour story") })
@@ -349,12 +349,21 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                         TextButton(onClick = {
                             scope.launch {
                                 try {
-                                    CommunityRepository.publishStory(userId, storyDraft)
+                                    val media = selectedStoryMedia?.let { uri ->
+                                        val (file, mime) = withContext(Dispatchers.IO) { copyPickedMedia(context, uri) }
+                                        try {
+                                            val path = CommunityRepository.uploadCommunityMedia(userId, file, mime, "stories")
+                                            path to if (mime.startsWith("video/")) "video" else "image"
+                                        } finally { file.delete() }
+                                    }
+                                    CommunityRepository.publishStoryWithMedia(userId, storyDraft, media?.first, media?.second)
                                     storyDraft = ""
+                                    selectedStoryMedia = null
+                                    storyMediaName = null
                                     stories = CommunityRepository.getStories().size
                                 } catch (e: Exception) { error = e.message }
                             }
-                        }, enabled = storyDraft.isNotBlank()) { Text("Publish story") }
+                        }, enabled = (storyDraft.isNotBlank() || selectedStoryMedia != null) && !publishing) { Text("Publish story") }
                     }
                 }
             }
