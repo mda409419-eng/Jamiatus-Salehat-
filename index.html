@@ -354,7 +354,7 @@ async function loadNotifications(){
  if(follows.error){host.innerHTML='<p class="hint">Could not load notifications: '+esc(follows.error.message)+'</p>';return;}
  const items=(follows.data||[]).map(x=>({key:'follow:'+x.follower_id+':'+x.created_at,created_at:x.created_at,kind:'started following you',name:x.follower?.full_name||x.follower?.username||'A member',followerId:x.follower?.id}));
 
- if(ids.length){const likes=results[2],comments=results[3];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity: '+esc((likes.error||comments.error).message)+'</p>';return;}
+ if(ids.length){const likes=results[1],comments=results[2];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity: '+esc((likes.error||comments.error).message)+'</p>';return;}
  items.push(...(likes.data||[]).map(x=>({...x,key:'like:'+x.id,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,key:'comment:'+x.id,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));
  }
  items.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
