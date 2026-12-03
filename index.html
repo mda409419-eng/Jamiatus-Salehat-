@@ -170,8 +170,9 @@ async function openStoryGroup(userId){
  openModal('storyViewer');await renderActiveStory();
 }
 async function viewStory(id){
- const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,expires_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).gt('expires_at',new Date().toISOString()).maybeSingle();
  if(error)return toast(error.message);
+ if(!data)return toast('This story has expired.');
  activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
 }
 async function loadActiveStoryCounts(){
@@ -554,7 +555,7 @@ async function loadMessages(){
   if(!rr.error)seenSet=new Set((rr.data||[]).map(x=>x.message_id));
  }
  const storyIds=[];
- for(const m of rows){const b=String(m.body||'');if(b.startsWith('[[STORY_REPLY:')){const e=b.indexOf(']]');if(e>14){const id=b.slice(14,e);if(!storyIds.includes(id))storyIds.push(id);}}}
+ for(const m of rows){const b=String(m.body||'');if(b.startsWith('[[STORY_REPLY:')){const e=b.indexOf(']',14);if(e>14){const id=b.slice(14,e);if(!storyIds.includes(id))storyIds.push(id);}}}
  const storyMap=new Map();
  if(storyIds.length){const sr=await sb.from('stories').select('id,body,media_url,media_type').in('id',storyIds);if(!sr.error)for(const st of sr.data||[])storyMap.set(st.id,st);}
  const storyUrlMap=new Map();
@@ -562,8 +563,8 @@ async function loadMessages(){
  $('chatBody').innerHTML=rows.map(m=>{
   let status='';if(m.sender_id===user.id)status=seenSet.has(m.id)?'Seen':deliveredSet.has(m.id)?'Delivered':'Sent';
   const raw=String(m.body||'');let content;
-  if(raw.startsWith('[[STORY_REPLY:')&&raw.includes(']]')){
-   const e=raw.indexOf(']]'),storyId=raw.slice(14,e),replyText=raw.slice(e+2).replace(/^\n/,''),st=storyMap.get(storyId),url=storyUrlMap.get(storyId);
+  if(raw.startsWith('[[STORY_REPLY:')&&raw.indexOf(']',14)>14){
+   const e=raw.indexOf(']',14),storyId=raw.slice(14,e),bodyStart=raw[e+1]===']'?e+2:e+1,replyText=raw.slice(bodyStart).replace(/^\n/,''),st=storyMap.get(storyId),url=storyUrlMap.get(storyId);
    const media=url?(st?.media_type==='video'?'<div class="story-reply-thumb video">▶</div>':'<img class="story-reply-thumb" src="'+esc(url)+'" alt="Story">'):'<div class="story-reply-thumb unavailable">Story</div>';
    content='<div class="story-reply-card" role="button" tabindex="0" onclick="viewStory(\''+esc(storyId)+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();viewStory(\''+esc(storyId)+'\')}">'+media+'<div class="story-reply-info"><small>↗ Replied to your story</small><b>'+esc(st?.body||'Your story')+'</b></div></div><div class="story-reply-text">'+esc(replyText)+'</div>';
   }else content=esc(raw);
