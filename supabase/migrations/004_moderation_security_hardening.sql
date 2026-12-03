@@ -9,7 +9,7 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'content_reports_reported_user_fk') then
     alter table public.content_reports
       add constraint content_reports_reported_user_fk
-      foreign key (reported_user_id) references public.profiles(id) on delete set null;
+      foreign key (reported_user_id) references public.profiles(id) on delete restrict;
   end if;
   if not exists (select 1 from pg_constraint where conname = 'admin_bans_user_fk') then
     alter table public.admin_bans
@@ -219,9 +219,9 @@ begin
                        'expires_at', coalesce(new.expires_at, old.expires_at),
                        'revoked_at', new.revoked_at)
   );
-  return coalesce(new, old);
+  return new;
 end;
-$$;
+$;
 
 drop trigger if exists audit_admin_ban_change on public.admin_bans;
 create trigger audit_admin_ban_change
