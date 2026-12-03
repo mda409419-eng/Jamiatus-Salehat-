@@ -235,7 +235,12 @@ async function renderActiveStory(){
 }
 async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
 
-async function viewStory(id){const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(error)return toast(error.message);activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();}
+async function viewStory(id){
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,expires_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).gt('expires_at',new Date().toISOString()).maybeSingle();
+ if(error)return toast(error.message);
+ if(!data)return toast('This story has expired.');
+ activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
+}
 async function likePost(id){if(!user)return showAuth();let {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(error&&error.code!=='23505')toast(error.message);else toast('Liked')}
 async function commentPost(id){if(!user)return showAuth();let body=prompt('Write your comment');if(!body)return;let {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body});toast(error?error.message:'Comment added')}
 async function loadProfile(){
@@ -289,6 +294,7 @@ async function mediaUrl(value){
 async function uploadCommunityFile(file,folder){
   const allowed=['image/jpeg','image/png','image/webp','video/mp4'];
   if(!allowed.includes(file.type))throw new Error('Only JPG, PNG, WEBP images and MP4 videos are allowed.');
+  if(file.size>100*1024*1024)throw new Error('Media file must be 100 MB or smaller.');
   const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
   const path=user.id+'/'+folder+'/'+Date.now()+'_'+safeName;
   const {error}=await sb.storage.from(MEDIA_BUCKET).upload(path,file,{upsert:false,contentType:file.type});
@@ -314,8 +320,9 @@ async function loadPendingMembers(){if(!user)return;let {data,error}=await sb.fr
 async function approveMember(id){if(!await verifyAdmin())return toast('Access denied');let {error}=await sb.rpc('admin_set_member_approval',{p_user_id:id,p_status:'approved'});toast(error?error.message:'Member approved');loadPendingMembers()}
 async function rejectMember(id){if(!await verifyAdmin())return toast('Access denied');if(!confirm('Reject this registration?'))return;let {error}=await sb.rpc('admin_set_member_approval',{p_user_id:id,p_status:'rejected'});toast(error?error.message:'Registration rejected');loadPendingMembers()}
 async function viewStory(id){
- const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,expires_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).gt('expires_at',new Date().toISOString()).maybeSingle();
  if(error)return toast(error.message);
+ if(!data)return toast('This story has expired.');
  activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
 }
 
