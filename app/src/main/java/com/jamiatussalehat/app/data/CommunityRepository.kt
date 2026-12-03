@@ -201,5 +201,7 @@ data class NewCommunityMessage(
 data class NewCommunityStory(
     @SerialName("user_id") val userId: String,
     val body: String? = null,
+    @SerialName("media_url") val mediaUrl: String? = null,
+    @SerialName("media_type") val mediaType: String? = null,
     @SerialName("expires_at") val expiresAt: String
 )
