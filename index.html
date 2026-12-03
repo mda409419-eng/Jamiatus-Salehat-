@@ -1088,7 +1088,8 @@ async function loadAdminContent(table){
  const host=$('adminModeration');host.textContent='Loading '+table+'…';
  const {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(60);
  if(error){host.textContent='Content unavailable: '+error.message;return;}
- host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><button class="primary" onclick="adminDeleteContent(\\''+table+'\\',\\''+x.id+'\\')">Delete content</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
+ host.innerHTML='<h3 class="sect">Manage '+esc(table)+'</h3>'+((data||[]).map(x=>'<div class="panel"><b>'+esc((x.body||'').slice(0,140)||table)+'</b><div class="muted">Owner: '+esc(x.user_id||'')+' · '+esc(x.id)+'</div><button class="primary" data-moderate-table="'+table+'" data-moderate-id="'+x.id+'">Delete content</button></div>').join('')||'No content found.')+'<button class="field" onclick="loadAdminDashboard()">Back</button>';
+ host.querySelectorAll('[data-moderate-id]').forEach(btn=>btn.addEventListener('click',()=>adminDeleteContent(btn.dataset.moderateTable,btn.dataset.moderateId)));
 }
 </script>
 <div id="memberProfileModal" class="profile-modal"><div class="profile-sheet"><div id="memberProfileContent"></div></div></div>
