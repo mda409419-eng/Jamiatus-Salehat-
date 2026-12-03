@@ -34,7 +34,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 const $=id=>document.getElementById(id);let sb=null,user=null,currentChat=null,composeKind='post';
 if(window.supabase&&window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPABASE_URL.includes('YOUR_'))sb=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
 function toast(s){$('globalStatus').textContent=s}
-function go(p,b){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');if(p==='messages')loadContacts();if(p==='profile')loadProfile()}
+function go(p,b){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));if(b)b.classList.add('active');if(p==='messages'){loadContacts();refreshMessageBadge();}if(p==='profile')loadProfile()}
 function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}
 let pendingPhone=null;
 function showAuth(){openModal('authModal');updateAuthFields()}
@@ -183,7 +183,7 @@ async function loadMessages(){if(!currentChat)return;let {data,error}=await sb.f
 async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ago(t){let m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h'}
-if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(user){await ensureProfile();loadProfile();loadContacts()}loadFeed()});sb.auth.onAuthStateChange((event,s)=>{user=s?.user||null;if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'){ensureProfile().then(()=>{loadProfile();loadFeed();loadContacts()})}})}else loadFeed();
+if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(user){await ensureProfile();loadProfile();loadContacts();refreshMessageBadge()}loadFeed()});sb.auth.onAuthStateChange((event,s)=>{user=s?.user||null;if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'){ensureProfile().then(()=>{loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}})}else loadFeed();
 
 // Phase 2: approval workflow, admin moderation, richer story/reel rendering.
 // Private Storage helpers: database stores object paths, never expiring signed URLs.
@@ -348,12 +348,12 @@ async function loadNotifications(){
  const {data:posts,error}=await sb.from('posts').select('id').eq('user_id',user.id).limit(100);
  if(error){host.innerHTML='<p class="hint">'+esc(error.message)+'</p>';return;}
  const ids=(posts||[]).map(p=>p.id);
- const requests=[sb.from('follows').select('created_at,follower_id,follower:profiles!follows_follower_id_fkey(id,full_name,username)').eq('following_id',user.id).order('created_at',{ascending:false}).limit(50),sb.from('messages').select('id,body,created_at,sender_id,sender:profiles!messages_sender_id_fkey(full_name,username)').eq('receiver_id',user.id).order('created_at',{ascending:false}).limit(50)];
+ const requests=[sb.from('follows').select('created_at,follower_id,follower:profiles!follows_follower_id_fkey(id,full_name,username)').eq('following_id',user.id).order('created_at',{ascending:false}).limit(50)];
  if(ids.length){requests.push(sb.from('post_likes').select('id,created_at,post_id,user_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));requests.push(sb.from('post_comments').select('id,created_at,post_id,user_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));}
- const results=await Promise.all(requests),follows=results[0],messages=results[1];
- if(follows.error||messages.error){host.innerHTML='<p class="hint">Could not load notifications: '+esc((follows.error||messages.error).message)+'</p>';return;}
+ const results=await Promise.all(requests),follows=results[0];
+ if(follows.error){host.innerHTML='<p class="hint">Could not load notifications: '+esc(follows.error.message)+'</p>';return;}
  const items=(follows.data||[]).map(x=>({key:'follow:'+x.follower_id+':'+x.created_at,created_at:x.created_at,kind:'started following you',name:x.follower?.full_name||x.follower?.username||'A member',followerId:x.follower?.id}));
- items.push(...(messages.data||[]).map(x=>({...x,key:'message:'+x.id,kind:'sent you a message',name:x.sender?.full_name||x.sender?.username||'A member',messageId:x.id})));
+
  if(ids.length){const likes=results[2],comments=results[3];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity: '+esc((likes.error||comments.error).message)+'</p>';return;}
  items.push(...(likes.data||[]).map(x=>({...x,key:'like:'+x.id,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,key:'comment:'+x.id,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));
  }
