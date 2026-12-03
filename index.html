@@ -364,12 +364,14 @@ async function verifyAdmin(){
 }
 async function loadAdminDashboard(){
  const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
- const [u,p,r]=await Promise.all([
+ const [u,p,r,st,vid]=await Promise.all([
   sb.from('profiles').select('id',{count:'exact',head:true}),
-  sb.from('posts').select('id',{count:'exact',head:true}),
-  sb.from('content_reports').select('id',{count:'exact',head:true}).eq('status','pending')
+  sb.from('posts').select('id',{count:'exact',head:true}).neq('media_type','video'),
+  sb.from('content_reports').select('id',{count:'exact',head:true}).eq('status','pending'),
+  sb.from('stories').select('id',{count:'exact',head:true}),
+  sb.from('posts').select('id',{count:'exact',head:true}).eq('media_type','video')
  ]);
- $('adminStats').innerHTML='<div><b>'+(u.count??'—')+'</b><small>Members</small></div><div><b>'+(p.count??'—')+'</b><small>Posts / Reels</small></div><div><b>'+(r.count??'—')+'</b><small>Pending reports</small></div>';
+ $('adminStats').innerHTML='<div><b>'+(u.count??'—')+'</b><small>Members</small></div><div><b>'+(p.count??'—')+'</b><small>Posts</small></div><div><b>'+(vid.count??'—')+'</b><small>Reels</small></div><div><b>'+(st.count??'—')+'</b><small>Stories</small></div><div><b>'+(r.count??'—')+'</b><small>Pending reports</small></div>';
  await loadAdminReports();
 }
 async function loadAdminReports(){
@@ -605,6 +607,8 @@ async function openChat(id,name){
  $('chatName').onclick=()=>openMemberProfile(id);$('chatAvatar').onclick=()=>openMemberProfile(id);$('chatName').classList.add('profile-tap');$('chatAvatar').classList.add('profile-tap');
  const avatar=p?.avatar_url?await mediaUrl(p.avatar_url):'';
  $('chatAvatar').innerHTML=avatar?'<img src="'+esc(avatar)+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%" alt="Profile photo">':'🌸';
+ const blockState=await sb.from('user_blocks').select('blocker_id,blocked_id').or('and(blocker_id.eq.'+user.id+',blocked_id.eq.'+id+'),and(blocker_id.eq.'+id+',blocked_id.eq.'+user.id+')').maybeSingle();
+ if(!blockState.error&&blockState.data){toast(blockState.data.blocker_id===id?'This member has blocked you.':'You have blocked this member.');}
  await loadMessages();await refreshChatPresence();
 }
 function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null;loadContacts();}
