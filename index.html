@@ -206,7 +206,7 @@ async function likeActiveStory(){
   else result=await sb.from('story_likes').insert({story_id:st.id,user_id:user.id});
   if(result.error){toast('Story like failed: '+result.error.message);return;}
   if(btn){const liked=!existing;btn.classList.toggle('liked',liked);btn.textContent=liked?'♥':'♡';btn.setAttribute('aria-pressed',String(liked));}
-  caption.innerHTML += '<button class="field" onclick="reportActiveStory()">⚑ Report Story</button>';await loadActiveStoryCounts();
+  await loadActiveStoryCounts();
  }catch(e){toast('Story like failed: '+(e?.message||'Unknown error'));}
  finally{if(btn)btn.disabled=false;}
 }
@@ -230,7 +230,7 @@ async function renderActiveStory(){
   else{const im=document.createElement('img');im.src=url;im.alt='Story';c.append(im);}
  }else c.textContent=data.body||'🌸';
  const caption=$('storyCaption');
- caption.innerHTML='<div style="font-weight:700;margin-bottom:8px">'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div class="story-nav"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">‹ Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next ›</button></div><div class="story-counts" id="storyCounts">Loading likes and replies…</div><div class="story-action-row"><button id="storyLikeButton" class="story-like-btn" onclick="likeActiveStory()" aria-label="Like story" aria-pressed="false">♡</button><div class="story-reply-wrap"><input id="storyReplyInput" class="story-reply-input" placeholder="Reply to story…" maxlength="500" onkeydown="if(event.key===\'Enter\'){event.preventDefault();replyActiveStory()}"><button class="story-send-btn" onclick="replyActiveStory()">Send</button></div></div>';
+ caption.innerHTML='<div style="font-weight:700;margin-bottom:8px">'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><button class="field" onclick="reportActiveStory()">⚑ Report Story</button><div class="story-nav"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">‹ Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next ›</button></div><div class="story-counts" id="storyCounts">Loading likes and replies…</div><div class="story-action-row"><button id="storyLikeButton" class="story-like-btn" onclick="likeActiveStory()" aria-label="Like story" aria-pressed="false">♡</button><div class="story-reply-wrap"><input id="storyReplyInput" class="story-reply-input" placeholder="Reply to story…" maxlength="500" onkeydown="if(event.key===\'Enter\'){event.preventDefault();replyActiveStory()}"><button class="story-send-btn" onclick="replyActiveStory()">Send</button></div></div>';
  await loadActiveStoryCounts();
 }
 async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
