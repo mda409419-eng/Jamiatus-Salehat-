@@ -44,7 +44,7 @@ window.SUPABASE_ANON_KEY = "sb_publishable_CSqhHGVKCrLq8G0t28SbLg_9oAD71uk";
 .sendrow button{width:46px;height:46px;min-width:46px;border:0;border-radius:50%;background:linear-gradient(145deg,#0b7048,#06452d);color:#fff;font-size:19px;box-shadow:0 4px 10px #07563835;transition:transform .15s,box-shadow .15s}
 .sendrow button:active{transform:scale(.94);box-shadow:0 2px 5px #07563825}
 .story-reply-card{display:flex;align-items:center;gap:10px;min-width:190px;max-width:260px;padding:7px;border:1px solid #c7d9c8;border-radius:12px;background:#ffffffb8;cursor:pointer;margin-bottom:7px}.story-reply-card:active{transform:scale(.985)}.story-reply-thumb{width:54px;height:68px;flex:0 0 54px;object-fit:cover;border-radius:7px;background:#dce8dc}.story-reply-thumb.video,.story-reply-thumb.unavailable{display:grid;place-items:center;font-size:21px;color:#fff;background:linear-gradient(145deg,#075638,#b49a5b)}.story-reply-info{display:flex;flex-direction:column;gap:5px;min-width:0}.story-reply-info small{font-size:10px;color:#54735b}.story-reply-info b{font-size:12px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.story-reply-text{white-space:pre-wrap;overflow-wrap:anywhere}@media(prefers-reduced-motion:no-preference){.bubble{animation:chatBubbleIn .18s ease-out both}@keyframes chatBubbleIn{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
-.content-menu-trigger{margin-left:auto;border:0;background:transparent;color:inherit;font-size:23px;line-height:1;padding:5px 10px;border-radius:50%;cursor:pointer}.menu-option{display:flex;width:100%;align-items:center;gap:12px;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px;border-radius:9px}.menu-option.danger{color:#b42318}.story-menu-trigger{float:right;border:1px solid #c7d9c8;background:#fff;color:#173b29;border-radius:50%;width:36px;height:36px;font-size:22px}.menu-option{display:flex;width:100%;align-items:center;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px}.menu-option.danger{color:#b42318}.message-reactions{display:flex;gap:4px;margin-top:5px;font-size:16px}.bubble{user-select:none;-webkit-user-select:none;touch-action:pan-y}</style></head><body><main class="app">
+.content-menu-trigger{margin-left:auto;border:0;background:transparent;color:inherit;font-size:23px;line-height:1;padding:5px 10px;border-radius:50%;cursor:pointer}.menu-option{display:flex;width:100%;align-items:center;gap:12px;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px;border-radius:9px}.menu-option.danger{color:#b42318}.story-menu-trigger{float:right;border:1px solid #c7d9c8;background:#fff;color:#173b29;border-radius:50%;width:36px;height:36px;font-size:22px}.menu-option{display:flex;width:100%;align-items:center;padding:13px 12px;border:0;border-bottom:1px solid #e6eadf;background:transparent;color:#173b29;text-align:left;font-size:15px}.menu-option.danger{color:#b42318}.message-reactions{display:flex;gap:4px;margin-top:5px;font-size:16px}.bubble{user-select:none;-webkit-user-select:none;touch-action:pan-y}.share-follower-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #e6eadf}.share-follower-avatar{width:40px;height:40px;border-radius:50%;background:#edf4ec;display:grid;place-items:center;flex-shrink:0}.share-follower-name{display:flex;flex:1;min-width:0;flex-direction:column}.share-follower-name small{color:#788579;font-size:12px}</style></head><body><main class="app">
 <header class="top"><div class="topactions"><button class="iconbtn" onclick="showAuth()">♙</button><button class="iconbtn search-launch" aria-label="Search members" onclick="openSearch()"><span>⌕</span></button></div><span class="flower f1">🌿🌼</span><span class="flower f2">🌼🌿</span><span class="flower f3">🌸</span><span class="flower f4">🌸</span><div class="plaque"><div class="brand">Jamiatus Salehat ✦</div><div class="address">⌖ Ghorighat, Chatra, Jharkhand</div></div></header>
 <div class="compose"><button onclick="openComposer('post')"><span class="ci">✎</span>Create<br>Post</button><button onclick="openComposer('reel')"><span class="ci">▷</span>Create<br>Reel</button><button onclick="openComposer('story')"><span class="ci">◉</span>Add<br>Story</button><button onclick="openComposer('photo')"><span class="ci">▧</span>Photo<br>Post</button></div>
 <div class="orn">❀ ✧ ❀ ✧ ❀</div>
@@ -739,7 +739,7 @@ function openContentMenu(type,id,ownerId){
 }
 function contentShareUrl(){const x=activeContentMenu;if(!x)return location.href;return location.href.split('#')[0]+'#'+(x.type==='story'?'story-':x.type==='reel'?'reel-':'post-')+x.id;}
 async function copyContentLink(){try{await navigator.clipboard.writeText(contentShareUrl());toast('Link copied');closeModal('contentMenuModal');}catch(e){toast('Could not copy link.');}}
-async function shareContent(){try{const url=contentShareUrl();if(navigator.share)await navigator.share({title:'Jamiatus Salehat '+activeContentMenu.type,url});else{await navigator.clipboard.writeText(url);toast('Link copied');}closeModal('contentMenuModal');}catch(e){if(e.name!=='AbortError')toast('Could not share.');}}
+async function shareContent(){if(!activeContentMenu)return;openFollowerSharePicker();}
 async function deleteContent(){
  if(!activeContentMenu||!user)return showAuth();const x=activeContentMenu;if(x.ownerId!==user.id)return toast('You can delete only your own content.');
  const table=x.type==='story'?'stories':'posts';if(!confirm('Delete this '+x.type+' permanently? This cannot be undone.'))return;
@@ -820,6 +820,51 @@ async function unsendSelectedMessage(){
  const {error}=await sb.from('messages').delete().eq('id',id).eq('sender_id',user.id);
  if(error)return toast('Unsend failed: '+error.message);
  closeModal('messageActionsModal');await loadMessages();toast('Message unsent.');
+}
+
+let shareFollowerRows=[];
+async function openFollowerSharePicker(){
+ if(!user)return showAuth();
+ let modal=document.getElementById('followerShareModal');
+ if(!modal){
+  modal=document.createElement('div');modal.id='followerShareModal';modal.className='modal';modal.style.zIndex='75';
+  const box=document.createElement('div');box.className='modalbox';
+  const close=document.createElement('button');close.className='close';close.textContent='✕';close.onclick=()=>closeModal('followerShareModal');
+  const title=document.createElement('h3');title.textContent='Share with followers';
+  const search=document.createElement('input');search.id='shareFollowerSearch';search.placeholder='Search followers';search.style.cssText='width:100%;margin:10px 0;padding:12px;border-radius:10px;border:1px solid #cbd8ca';
+  search.addEventListener('input',renderShareFollowerRows);
+  const list=document.createElement('div');list.id='shareFollowerRows';list.style.cssText='max-height:48vh;overflow:auto';
+  const external=document.createElement('button');external.className='primary';external.style.cssText='width:100%;margin-top:12px';external.textContent='Share to other apps';external.onclick=shareOutsideApp;
+  box.append(close,title,search,list,external);modal.appendChild(box);modal.addEventListener('click',e=>{if(e.target===modal)closeModal('followerShareModal')});document.body.appendChild(modal);
+ }
+ openModal('followerShareModal');$('shareFollowerRows').textContent='Loading followers…';
+ const {data,error}=await sb.from('follows').select('following_id').eq('follower_id',user.id).order('created_at',{ascending:false}).limit(200);
+ if(error){$('shareFollowerRows').textContent='Could not load followers: '+error.message;return;}
+ const ids=(data||[]).map(x=>x.following_id);
+ if(!ids.length){shareFollowerRows=[];$('shareFollowerRows').innerHTML='<p class="hint">You do not follow anyone yet. Follow members to share posts and Reels with them.</p>';return;}
+ const p=await sb.from('profiles').select('id,full_name,username,avatar_url').in('id',ids);
+ if(p.error){$('shareFollowerRows').textContent='Could not load follower profiles: '+p.error.message;return;}
+ shareFollowerRows=p.data||[];renderShareFollowerRows();
+}
+function renderShareFollowerRows(){
+ const host=$('shareFollowerRows');if(!host)return;const q=($('shareFollowerSearch')?.value||'').trim().toLowerCase();
+ const rows=shareFollowerRows.filter(p=>(p.full_name||'').toLowerCase().includes(q)||(p.username||'').toLowerCase().includes(q));
+ if(!rows.length){host.innerHTML='<p class="hint">No matching followers found.</p>';return;}
+ host.innerHTML=rows.map(p=>'<div class="share-follower-row"><div class="share-follower-avatar">🌸</div><div class="share-follower-name"><b>'+esc(p.full_name||'Member')+'</b><small>@'+esc(p.username||'member')+'</small></div><button class="primary" onclick="sendSharedContentToFollower(\''+p.id+'\')">Send</button></div>').join('');
+}
+async function sendSharedContentToFollower(receiverId){
+ if(!activeContentMenu||!user)return showAuth();
+ const x=activeContentMenu,url=contentShareUrl(),label=x.type==='story'?'Story':x.type==='reel'?'Reel':'Post';
+ const body='Shared a '+label.toLowerCase()+' with you:\n'+url;
+ const {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:receiverId,body});
+ if(error)return toast('Share failed: '+error.message);
+ toast(label+' shared in chat.');closeModal('followerShareModal');closeModal('contentMenuModal');
+}
+async function shareOutsideApp(){
+ if(!activeContentMenu)return;
+ const url=contentShareUrl(),type=activeContentMenu.type;
+ try{if(navigator.share)await navigator.share({title:'Jamiatus Salehat '+type,text:'Check out this '+type+' on Jamiatus Salehat',url});else{await navigator.clipboard.writeText(url);toast('Link copied. Paste it in another app.');}}
+ catch(e){if(e.name!=='AbortError')toast('Could not open sharing options.');}
 }
 </script>
 <div id="memberProfileModal" class="profile-modal"><div class="profile-sheet"><div id="memberProfileContent"></div></div></div>
