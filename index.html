@@ -230,21 +230,30 @@ async function loadAdminMessages(){
 
 /* Phase 3: engagement, profile gallery, activity notifications and contact search. */
 async function loadFeed(){
- if(!sb){$('feed').innerHTML='<div class="post"><div class="caption">Welcome to Jamiatus Salehat 🌿</div><div class="square art1"><div><div style="font-size:75px">🕌</div><b style="font:22px Georgia">Ilm • Adab • Ikhlas</b><div>❀ ✧ ❀</div></div></div><p class="hint">Connect Supabase to publish and load real member posts.</p></div>';return;}
- const {data,error}=await sb.from('posts').select('*,profiles:profiles!posts_user_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(50);
- if(error){$('feed').innerHTML='<div class="status">'+esc(error.message)+'</div>';return;}
- const cards=await Promise.all((data||[]).map(async p=>{
-  const [url,likes,comments,mine]=await Promise.all([
-   p.media_url?mediaUrl(p.media_url):Promise.resolve(''),
-   sb.from('post_likes').select('*',{count:'exact',head:true}).eq('post_id',p.id),
-   sb.from('post_comments').select('*',{count:'exact',head:true}).eq('post_id',p.id),
-   user?sb.from('post_likes').select('post_id').eq('post_id',p.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null})
+ const feed=$('feed');
+ if(!sb){feed.innerHTML='<div class="status">Supabase connection is not configured.</div>';return;}
+ feed.innerHTML='<div class="status">Loading posts…</div>';
+ // Load stories independently so a slow feed cannot hide the story row.
+ loadStories().catch(e=>{if($('stories'))$('stories').innerHTML='<p class="hint">Stories could not load: '+esc(e.message||e)+'</p>';});
+ try{
+  const result=await Promise.race([
+   sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(50),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error('Posts request timed out. Refresh and try again.')),15000))
   ]);
-  const liked=!!mine.data;
-  return '<article class="post"><div class="author"><div class="avatar">🌿</div><div class="who"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div>'+(url?(p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">'):'')+'<div class="actions"><button onclick="likePost(\''+p.id+'\')">'+(liked?'♥':'♡')+' '+(likes.count||0)+' Like</button><button onclick="commentPost(\''+p.id+'\')">◯ Comment ('+(comments.count||0)+')</button><button onclick="viewComments(\''+p.id+'\')">View comments</button></div><div id="comments-'+p.id+'"></div></article>';
- })).join('');
- $('feed').innerHTML=cards||'<div class="status">No posts yet. Be the first to share something!</div>';
- await loadStories();
+  if(result.error){feed.innerHTML='<div class="status">Posts error: '+esc(result.error.message)+'</div>';return;}
+  const posts=result.data||[];
+  if(!posts.length){feed.innerHTML='<div class="status">No posts yet. Be the first to share something!</div>';return;}
+  feed.innerHTML=posts.map(p=>'<article class="post" id="feed-post-'+p.id+'"><div class="author"><div class="avatar">🌿</div><div class="who"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div><div class="post-media" id="post-media-'+p.id+'"></div><div class="actions"><button onclick="likePost(\''+p.id+'\')">♡ Like</button><button onclick="commentPost(\''+p.id+'\')">◯ Comment</button><button onclick="viewComments(\''+p.id+'\')">View comments</button></div><div id="comments-'+p.id+'"></div></article>').join('');
+  // Media signing is optional: text posts remain visible even if storage is slow or unavailable.
+  for(const p of posts){
+   if(!p.media_url)continue;
+   const target=$('post-media-'+p.id);if(!target)continue;
+   mediaUrl(p.media_url).then(url=>{if(!url||!$('post-media-'+p.id))return;const el=$('post-media-'+p.id);el.innerHTML=p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">';}).catch(e=>console.warn('Post media unavailable',e));
+  }
+ }catch(e){
+  feed.innerHTML='<div class="status">Could not load posts: '+esc(e.message||String(e))+'</div>';
+  console.error('loadFeed failed:',e);
+ }
 }
 async function likePost(id){
  if(!user)return showAuth();
