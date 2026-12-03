@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { JamiatusSalehatApp() }
+        setContent { JamiatusTheme { JamiatusSalehatApp() } }
     }
 }
 
@@ -56,8 +56,7 @@ private fun JamiatusSalehatApp() {
     )
     var selectedTab by remember { mutableIntStateOf(0) }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 topBar = {
                     TopAppBar(title = {
@@ -85,7 +84,6 @@ private fun JamiatusSalehatApp() {
                 }
             }
         }
-    }
 }
 
 @Composable
