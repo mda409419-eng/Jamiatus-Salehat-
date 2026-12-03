@@ -377,10 +377,16 @@ async function loadAdminDashboard(){
 async function loadAdminReports(){
  const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
  host.textContent='Loading reports…';
- const {data,error}=await sb.from('content_reports').select('id,reporter_id,target_type,target_id,reported_user_id,reason,details,status,created_at,reporter:profiles!content_reports_reporter_id_fkey(full_name,username),reported:profiles!content_reports_reported_user_fk(full_name,username)').order('created_at',{ascending:false}).limit(50);
+ const {data,error}=await sb.from('content_reports').select('id,reporter_id,target_type,target_id,reported_user_id,reason,details,target_snapshot,status,created_at,reporter:profiles!content_reports_reporter_id_fkey(full_name,username),reported:profiles!content_reports_reported_user_fk(full_name,username)').order('created_at',{ascending:false}).limit(50);
  if(error){host.textContent='Reports unavailable: '+error.message;return;}
  if(!data?.length){host.textContent='No reports found.';return;}
- host.innerHTML=data.map(x=>'<div class="panel"><b>'+esc(x.target_type)+' report · '+esc(x.reason)+'</b><div class="muted">By '+esc(x.reporter?.full_name||'Member')+' (@'+esc(x.reporter?.username||'member')+') · '+esc(new Date(x.created_at).toLocaleString())+'</div><div class="muted">Reported: '+esc(x.reported?.full_name||'Content/user')+' · Status: '+esc(x.status)+'</div><p>'+esc(x.details||'No extra details')+'</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" onclick="setReportStatus(\''+x.id+'\',\'reviewing\')">Reviewing</button><button class="field" style="width:auto" onclick="setReportStatus(\''+x.id+'\',\'resolved\')">Resolve</button><button class="field" style="width:auto" onclick="setReportStatus(\''+x.id+'\',\'dismissed\')">Dismiss</button></div></div>').join('');
+ host.innerHTML=data.map(x=>{
+  const snap=x.target_snapshot||{};
+  const evidence=String(snap.body||snap.caption||snap.content||'').trim();
+  const media=String(snap.media_type||'');
+  const reportedContent=evidence||(media?'Media attachment ('+media+')':'Content snapshot saved');
+  return '<div class="panel"><b>'+esc(x.target_type)+' report · '+esc(x.reason)+'</b><div class="muted">By '+esc(x.reporter?.full_name||'Member')+' (@'+esc(x.reporter?.username||'member')+') · '+esc(new Date(x.created_at).toLocaleString())+'</div><div class="muted">Reported: '+esc(x.reported?.full_name||'Content/user')+' (@'+esc(x.reported?.username||'')+') · Status: '+esc(x.status)+'</div><p><b>Reported content:</b> '+esc(reportedContent)+'</p><p>'+esc(x.details||'No extra details')+'</p><div class="muted">Target ID: '+esc(x.target_id||'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="primary" onclick="setReportStatus(\\''+x.id+'\\',\\'reviewing\\')">Reviewing</button><button class="field" style="width:auto" onclick="setReportStatus(\\''+x.id+'\\',\\'resolved\\')">Resolve</button><button class="field" style="width:auto" onclick="setReportStatus(\\''+x.id+'\\',\\'dismissed\\')">Dismiss</button></div></div>';
+ }).join('');
 }
 async function setReportStatus(id,status){
  if(!await verifyAdmin())return toast('Access denied');
