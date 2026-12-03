@@ -262,6 +262,7 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf("") }
+    var storyDraft by remember { mutableStateOf("") }
     var publishing by remember { mutableStateOf(false) }
     var stories by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -269,10 +270,11 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
         try {
             posts.clear()
             posts.addAll(CommunityRepository.getFeed())
-            stories = CommunityRepository.getStories().size
         } catch (e: Exception) {
             error = e.message ?: "Could not load feed."
-        } finally { loading = false }
+        }
+        try { stories = CommunityRepository.getStories().size } catch (_: Exception) { }
+        loading = false
     }
     if (loading) {
         Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { CircularProgressIndicator() }
@@ -304,6 +306,17 @@ private fun FeedScreen(userId: String, modifier: Modifier = Modifier) {
                             },
                             enabled = draft.isNotBlank() && !publishing
                         ) { Text(if (publishing) "Publishing…" else "Publish post") }
+                        Spacer(Modifier.size(8.dp))
+                        OutlinedTextField(storyDraft, { storyDraft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Write a 24-hour story") })
+                        TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    CommunityRepository.publishStory(userId, storyDraft)
+                                    storyDraft = ""
+                                    stories = CommunityRepository.getStories().size
+                                } catch (e: Exception) { error = e.message }
+                            }
+                        }, enabled = storyDraft.isNotBlank()) { Text("Publish story") }
                     }
                 }
             }
