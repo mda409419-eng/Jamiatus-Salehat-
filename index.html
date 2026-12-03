@@ -829,7 +829,7 @@ function openContentMenu(type,id,ownerId){
  const own=!!user&&ownerId===user.id,label=type==='story'?'Story':type==='reel'?'Reel':'Post';
  $('contentMenuTitle').textContent=label+' options';const host=$('contentMenuOptions');host.innerHTML='';
  const add=(label,fn,danger)=>{const b=document.createElement('button');b.className='menu-option'+(danger?' danger':'');b.textContent=label;b.onclick=fn;host.appendChild(b);};
- add('↗ Share',shareContent);add('🔗 Copy link',copyContentLink);if(own)add('🗑 Delete '+label,deleteContent,true);add('Cancel',()=>closeModal('contentMenuModal'));openModal('contentMenuModal');
+ add('↗ Share',shareContent);add('🔗 Copy link',copyContentLink);if(!own)add('⚑ Report '+label,()=>{const selected=activeContentMenu;if(selected){closeModal('contentMenuModal');reportContent(selected.type,selected.id);}});if(own)add('🗑 Delete '+label,deleteContent,true);add('Cancel',()=>closeModal('contentMenuModal'));openModal('contentMenuModal');
 }
 function contentShareUrl(){const x=activeContentMenu;if(!x)return location.href;return location.href.split('#')[0]+'#'+(x.type==='story'?'story-':x.type==='reel'?'reel-':'post-')+x.id;}
 async function copyContentLink(){try{await navigator.clipboard.writeText(contentShareUrl());toast('Link copied');closeModal('contentMenuModal');}catch(e){toast('Could not copy link.');}}
