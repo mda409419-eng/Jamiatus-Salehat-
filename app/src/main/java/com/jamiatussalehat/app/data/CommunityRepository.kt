@@ -82,6 +82,39 @@ object CommunityRepository {
 
     suspend fun getFeed(): List<CommunityPost> =
         client.from("posts").select().decodeList<CommunityPost>()
+
+    suspend fun publishPost(userId: String, body: String) {
+        client.from("posts").insert(NewCommunityPost(userId = userId, body = body))
+    }
+
+    suspend fun getStories(): List<CommunityStory> =
+        client.from("stories").select().decodeList<CommunityStory>()
+
+    suspend fun getApprovedMembers(exceptUserId: String): List<MemberProfile> =
+        client.from("profiles").select().decodeList<MemberProfile>()
+            .filter { it.approvalStatus == "approved" && it.id != exceptUserId }
+
+    suspend fun getConversation(userId: String, otherUserId: String): List<CommunityMessage> {
+        val sent = client.from("messages").select {
+            filter {
+                eq("sender_id", userId)
+                eq("receiver_id", otherUserId)
+            }
+        }.decodeList<CommunityMessage>()
+        val received = client.from("messages").select {
+            filter {
+                eq("sender_id", otherUserId)
+                eq("receiver_id", userId)
+            }
+        }.decodeList<CommunityMessage>()
+        return (sent + received).distinctBy { it.id }.sortedBy { it.createdAt }
+    }
+
+    suspend fun sendMessage(senderId: String, receiverId: String, body: String) {
+        client.from("messages").insert(
+            NewCommunityMessage(senderId = senderId, receiverId = receiverId, body = body.trim())
+        )
+    }
 }
 
 
