@@ -141,6 +141,19 @@ async function viewStory(id){
  if(error)return toast(error.message);
  activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
 }
+async function likeActiveStory(){
+ const st=activeStoryItems[activeStoryIndex];if(!st||!user)return showAuth();
+ const {error}=await sb.from('story_likes').upsert({story_id:st.id,user_id:user.id},{onConflict:'story_id,user_id'});
+ if(error)return toast(error.message);toast('Story liked ♥');
+}
+async function replyActiveStory(){
+ const st=activeStoryItems[activeStoryIndex];if(!st||!user)return showAuth();
+ const body=prompt('Reply to this story');if(!body||!body.trim())return;
+ const {error}=await sb.from('story_replies').insert({story_id:st.id,user_id:user.id,body:body.trim()});
+ if(error)return toast(error.message);
+ const {data:owner}=await sb.from('stories').select('user_id').eq('id',st.id).single();
+ if(owner?.user_id){const {error:msgError}=await sb.from('messages').insert({sender_id:user.id,receiver_id:owner.user_id,body:'Story reply: '+body.trim()});if(msgError)toast('Reply saved, but message delivery failed: '+msgError.message);else toast('Story reply sent');}
+}
 async function renderActiveStory(){
  const data=activeStoryItems[activeStoryIndex];if(!data)return;
  const c=$('storyContent');c.innerHTML='';
@@ -149,7 +162,7 @@ async function renderActiveStory(){
   else if(data.media_type==='video'){const v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=true;v.playsInline=true;v.style='max-width:100%;max-height:55vh';c.append(v);}
   else{const im=document.createElement('img');im.src=url;im.style='max-width:100%;max-height:55vh;object-fit:contain';c.append(im);}
  }else c.textContent=data.body||'🌸';
- $('storyCaption').innerHTML='<div>'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div style="display:flex;justify-content:space-between;gap:12px;margin-top:10px"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next</button></div>';
+ $('storyCaption').innerHTML='<div>'+esc(data.profiles?.full_name||'Member')+' · '+(activeStoryIndex+1)+'/'+activeStoryItems.length+'</div><div style="display:flex;justify-content:space-between;gap:12px;margin-top:10px"><button '+(activeStoryIndex===0?'disabled':'')+' onclick="changeStory(-1)">Previous</button><button '+(activeStoryIndex===activeStoryItems.length-1?'disabled':'')+' onclick="changeStory(1)">Next</button></div><div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><button class="followbtn" onclick="likeActiveStory()">♥ Like</button><button class="followbtn" onclick="replyActiveStory()">↩ Reply</button></div>';
 }
 async function changeStory(step){const next=activeStoryIndex+step;if(next<0||next>=activeStoryItems.length)return;activeStoryIndex=next;await renderActiveStory();}
 
@@ -349,13 +362,13 @@ async function loadNotifications(){
  if(error){host.innerHTML='<p class="hint">'+esc(error.message)+'</p>';return;}
  const ids=(posts||[]).map(p=>p.id);
  const requests=[sb.from('follows').select('created_at,follower_id,follower:profiles!follows_follower_id_fkey(id,full_name,username)').eq('following_id',user.id).order('created_at',{ascending:false}).limit(50)];
- if(ids.length){requests.push(sb.from('post_likes').select('id,created_at,post_id,user_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));requests.push(sb.from('post_comments').select('id,created_at,post_id,user_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));}
+ if(ids.length){requests.push(sb.from('post_likes').select('created_at,post_id,user_id,profiles:profiles!post_likes_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));requests.push(sb.from('post_comments').select('id,created_at,post_id,user_id,body,profiles:profiles!post_comments_user_id_fkey(full_name)').in('post_id',ids).neq('user_id',user.id).order('created_at',{ascending:false}).limit(50));}
  const results=await Promise.all(requests),follows=results[0];
  if(follows.error){host.innerHTML='<p class="hint">Could not load notifications: '+esc(follows.error.message)+'</p>';return;}
  const items=(follows.data||[]).map(x=>({key:'follow:'+x.follower_id+':'+x.created_at,created_at:x.created_at,kind:'started following you',name:x.follower?.full_name||x.follower?.username||'A member',followerId:x.follower?.id}));
 
  if(ids.length){const likes=results[1],comments=results[2];if(likes.error||comments.error){host.innerHTML='<p class="hint">Could not load post activity: '+esc((likes.error||comments.error).message)+'</p>';return;}
- items.push(...(likes.data||[]).map(x=>({...x,key:'like:'+x.id,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,key:'comment:'+x.id,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));
+ items.push(...(likes.data||[]).map(x=>({...x,key:'like:'+x.post_id+':'+x.user_id,kind:'liked your post',name:x.profiles?.full_name||'A member'})),...(comments.data||[]).map(x=>({...x,key:'comment:'+x.id,kind:'commented on your post',name:x.profiles?.full_name||'A member',body:x.body})));
  }
  items.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
  let reads={};
@@ -406,14 +419,19 @@ async function openChat(id,name){currentChat=id;$('inbox').style.display='none';
 function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null;loadContacts();}
 async function loadMessages(){
  if(!currentChat)return;
- const r=await sb.from('messages').select('*,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+currentChat+'),and(sender_id.eq.'+currentChat+',receiver_id.eq.'+user.id+')').order('created_at');
- if(r.error){$('chatBody').textContent=r.error.message;return;}
- const incoming=(r.data||[]).filter(m=>m.receiver_id===user.id).map(m=>({user_id:user.id,message_id:m.id}));
- if(incoming.length){const marked=await sb.from('message_reads').upsert(incoming,{onConflict:'user_id,message_id'});if(marked.error)toast(marked.error.message);}
- $('chatBody').innerHTML=(r.data||[]).map(m=>'<div class="bubble '+(m.sender_id===user.id?'me':'')+'">'+esc(m.body)+'</div>').join('');
- $('chatBody').scrollTop=$('chatBody').scrollHeight;await refreshMessageBadge();
+ const {data,error}=await sb.from('messages').select('*,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').or('and(sender_id.eq.'+user.id+',receiver_id.eq.'+currentChat+'),and(sender_id.eq.'+currentChat+',receiver_id.eq.'+user.id+')').order('created_at');
+ if(error){$('chatBody').textContent=error.message;return;}
+ const incoming=(data||[]).filter(m=>m.receiver_id===user.id).map(m=>({user_id:user.id,message_id:m.id}));
+ if(incoming.length){const marked=await sb.from('message_reads').upsert(incoming,{onConflict:'user_id,message_id'});if(marked.error)toast('Read receipt error: '+marked.error.message);}
+ $('chatBody').innerHTML=(data||[]).map(m=>'<div class="bubble '+(m.sender_id===user.id?'me':'')+'">'+esc(m.body)+(m.sender_id===user.id?'<small class="muted" style="display:block">Sent</small>':'')+'</div>').join('');
+ $('chatBody').scrollTop=$('chatBody').scrollHeight;await refreshMessageBadge();if(typeof loadContacts==='function')await loadContacts();
 }
-async function sendMessage(){const body=$('chatInput').value.trim();if(!body||!currentChat)return;const r=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(r.error)toast(r.error.message);else{$('chatInput').value='';await loadMessages();await loadContacts();}}
+async function sendMessage(){
+ const body=$('chatInput').value.trim();if(!body||!currentChat)return;
+ const state=await membershipState();if(!state.approved)return toast('Account approval is required.');
+ const {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});
+ if(error)toast(error.message);else{$('chatInput').value='';await loadMessages();await loadContacts();await refreshMessageBadge();}
+}
 
 const previousGo=go;
 go=function(p,b){previousGo(p,b);if(p==='reels')loadReels();if(p==='alerts')loadNotifications();if(p==='profile'&&user)loadProfile();};
