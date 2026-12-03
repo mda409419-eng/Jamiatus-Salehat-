@@ -193,7 +193,7 @@ async function loadPendingMembers(){if(!user)return;let {data,error}=await sb.fr
 async function approveMember(id){let {error}=await sb.from('profiles').update({approval_status:'approved'}).eq('id',id);toast(error?error.message:'Member approved');loadPendingMembers()}
 async function rejectMember(id){if(!confirm('Reject and remove this registration?'))return;let {error}=await sb.from('profiles').update({approval_status:'rejected'}).eq('id',id);toast(error?error.message:'Registration rejected');loadPendingMembers()}
 async function viewStory(id){
- let {data,error}=await sb.from('stories').select('*,profiles(full_name)').eq('id',id).single();if(error)return toast(error.message);
+ let {data,error}=await sb.from('stories').select('*,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(error)return toast(error.message);
  $('storyCaption').textContent=data.profiles?.full_name||'Member';let c=$('storyContent');c.innerHTML='';
  if(data.media_url){let url=await mediaUrl(data.media_url);if(!url)return toast('Media is unavailable or access is not permitted.');
  if(data.media_type==='video'){let v=document.createElement('video');v.src=url;v.controls=true;v.autoplay=true;v.playsInline=true;v.style='max-width:100%;max-height:55vh';c.append(v);}
