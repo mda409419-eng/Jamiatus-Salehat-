@@ -83,3 +83,38 @@ object CommunityRepository {
     suspend fun getFeed(): List<CommunityPost> =
         client.from("posts").select().decodeList<CommunityPost>()
 }
+
+
+@Serializable
+data class NewCommunityPost(
+    @SerialName("user_id") val userId: String,
+    val body: String? = null,
+    @SerialName("media_url") val mediaUrl: String? = null,
+    @SerialName("media_type") val mediaType: String? = null
+)
+
+@Serializable
+data class CommunityStory(
+    val id: String,
+    @SerialName("user_id") val userId: String,
+    val body: String? = null,
+    @SerialName("media_url") val mediaUrl: String? = null,
+    @SerialName("media_type") val mediaType: String? = null,
+    @SerialName("expires_at") val expiresAt: String
+)
+
+@Serializable
+data class CommunityMessage(
+    val id: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("receiver_id") val receiverId: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String
+)
+
+@Serializable
+data class NewCommunityMessage(
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("receiver_id") val receiverId: String,
+    val body: String
+)
