@@ -87,4 +87,34 @@ $$;
 revoke all on function public.admin_set_content_visibility(text, uuid, boolean, text) from public;
 grant execute on function public.admin_set_content_visibility(text, uuid, boolean, text) to authenticated;
 
+
+-- Record Admin approval/rejection changes in the same append-only audit log.
+create or replace function public.audit_profile_approval_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if old.approval_status is distinct from new.approval_status then
+    if auth.uid() is null or not public.is_jamiatus_admin() then
+      raise exception 'Administrator authorization required' using errcode = '42501';
+    end if;
+    insert into public.admin_audit_logs
+      (admin_id, action, target_type, target_id, reason, details)
+    values
+      (auth.uid(), 'membership_status_changed', 'user', new.id,
+       new.approval_status,
+       jsonb_build_object('old_status', old.approval_status,
+                          'new_status', new.approval_status));
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists audit_profile_approval_change on public.profiles;
+create trigger audit_profile_approval_change
+after update of approval_status on public.profiles
+for each row execute function public.audit_profile_approval_change();
+
 commit;
