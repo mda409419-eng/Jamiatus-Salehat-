@@ -24,9 +24,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
 
     buildFeatures {
@@ -44,6 +41,12 @@ android {
             "co.touchlab:kermit-android:2.1.0",
             "co.touchlab:kermit-core-android:2.1.0"
         )
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
