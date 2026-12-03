@@ -262,6 +262,7 @@ async function loadFeed(){
  const feed=$('feed');if(!sb){feed.innerHTML='<div class="status">Supabase connection is not configured.</div>';return;}
  feed.innerHTML='<div class="status">Loading posts…</div>';
  loadStories().catch(e=>console.warn('Stories load:',e));
+ if(user)loadNotifications().catch(e=>console.warn('Notification badge:',e));
  try{
   const result=await sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username)').eq('media_type','image').order('created_at',{ascending:false}).limit(50);
   if(result.error){feed.innerHTML='<div class="status">Posts error: '+esc(result.error.message)+'</div>';return;}
