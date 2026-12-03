@@ -58,7 +58,6 @@ import com.jamiatussalehat.app.data.CommunityPost
 import com.jamiatussalehat.app.data.CommunityRepository
 import com.jamiatussalehat.app.data.MemberProfile
 import com.jamiatussalehat.app.data.SupabaseProvider
-import io.github.jan.supabase.realtime.PostgresAction
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -473,22 +472,8 @@ private fun MessagesScreen(userId: String, modifier: Modifier = Modifier) {
 
     LaunchedEffect(userId, selected?.id) {
         val activeMember = selected ?: return@LaunchedEffect
-        val channel = SupabaseProvider.client.channel("native-chat-$"+"userId-$"+"{activeMember.id}")
-        try {
-            val changes = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-                table = "messages"
-            }
-            channel.subscribe()
-            changes.collect {
-                messages = CommunityRepository.getConversation(userId, activeMember.id)
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = e.message ?: "Realtime chat connection failed."
-        } finally {
-            try { channel.unsubscribe() } catch (_: Exception) { }
-        }
+        try { messages = CommunityRepository.getConversation(userId, activeMember.id) }
+        catch (e: Exception) { error = e.message }
     }
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("Messages", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -497,7 +482,7 @@ private fun MessagesScreen(userId: String, modifier: Modifier = Modifier) {
             if (loading) CircularProgressIndicator()
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(members, key = { it.id }) { member ->
-                    Card(Modifier.fillMaxWidth(), onClick = { selected = member; scope.launch { try { messages = CommunityRepository.getConversation(userId, member.id) } catch (e: Exception) { error = e.message } } }) {
+                    Card(onClick = { selected = member; scope.launch { try { messages = CommunityRepository.getConversation(userId, member.id) } catch (e: Exception) { error = e.message } } }, modifier = Modifier.fillMaxWidth()) {
                         Text(member.fullName, Modifier.padding(16.dp), fontWeight = FontWeight.SemiBold)
                     }
                 }
