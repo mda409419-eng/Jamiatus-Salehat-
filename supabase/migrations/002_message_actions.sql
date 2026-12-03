@@ -45,3 +45,9 @@ for insert to authenticated with check (
 drop policy if exists "Users can unhide own messages" on public.message_hidden_users;
 create policy "Users can unhide own messages" on public.message_hidden_users
 for delete to authenticated using (user_id=auth.uid());
+
+-- Allow a sender to unsend only messages they sent.
+alter table public.messages enable row level security;
+drop policy if exists "Users can unsend own messages" on public.messages;
+create policy "Users can unsend own messages" on public.messages
+for delete to authenticated using (sender_id=auth.uid());
