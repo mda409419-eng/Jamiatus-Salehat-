@@ -94,7 +94,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $
+as $$
 begin
   if old.approval_status is distinct from new.approval_status then
     if auth.uid() is null or not public.is_jamiatus_admin() then
@@ -110,7 +110,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists audit_profile_approval_change on public.profiles;
 create trigger audit_profile_approval_change
