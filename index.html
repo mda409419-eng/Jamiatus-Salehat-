@@ -202,6 +202,177 @@ async function changeStory(step){const next=activeStoryIndex+step;if(next<0||nex
 async function viewStory(id){let {data}=await sb.from('stories').select('*,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();if(data)alert((data.profiles?.full_name||'Member')+'\\n'+(data.body||'')+(data.media_url?'\\n'+data.media_url:''))}
 async function likePost(id){if(!user)return showAuth();let {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(error&&error.code!=='23505')toast(error.message);else toast('Liked')}
 async function commentPost(id){if(!user)return showAuth();let body=prompt('Write your comment');if(!body)return;let {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body});toast(error?error.message:'Comment added')}
+async function loadProfile(){
+ if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data)return;
+ $('profileName').textContent=data.full_name||'Member';$('profileHandle').textContent='@'+(data.username||'member')+' · Member';$('profileBio').textContent=data.bio||'Ilm • Adab • Ikhlas';
+ const avatar=data.avatar_url?await mediaUrl(data.avatar_url):'';$('profileAvatar').innerHTML=avatar?`<img src="${esc(avatar)}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`:'👤';
+ let {count}=await sb.from('posts').select('*',{count:'exact',head:true}).eq('user_id',user.id);$('postCount').textContent=count||0;$('myPosts').innerHTML='<p class="hint">Your published posts appear in the Home feed.</p>';
+}
+function editProfile(){if(!user)return showAuth();$('editName').value=$('profileName').textContent;$('editUsername').value=$('profileHandle').textContent.split(' ')[0].replace('@','');$('editBio').value=$('profileBio').textContent;openModal('editModal')}
+async function saveProfile(){
+ if(!user)return showAuth();let patch={full_name:$('editName').value.trim(),username:$('editUsername').value.trim(),bio:$('editBio').value.trim()};
+ const file=$('avatarFile').files[0];if(file){try{if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw new Error('Profile photo must be JPG, PNG or WEBP.');patch.avatar_url=await uploadCommunityFile(file,'avatars');}catch(e){return toast(e.message);}}
+ let {error}=await sb.from('profiles').update(patch).eq('id',user.id);toast(error?error.message:'Profile saved');if(!error){closeModal('editModal');$('avatarFile').value='';await loadProfile();}
+}
+function profileTab(id,b){['myPosts','myReels','saved','memberProfilePosts','memberProfileReels'].forEach(x=>{const el=$(x);if(el)el.style.display=x===id?'block':'none'});document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active')}
+async function followBackFromAlert(id,button){
+ if(!user)return showAuth();
+ await setFollowButton(id,button);
+ if(button.dataset.following!=='yes')await toggleFollow(id,button);
+ await setFollowButton(id,button);
+ button.textContent='Message';button.classList.add('following');button.disabled=false;
+ button.onclick=(event)=>{event.stopPropagation();openChat(id,button.dataset.memberName||'Member');};
+}
+async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No other members yet.</p>'}
+async function openChat(id,name){currentChat=id;$('inbox').style.display='none';$('chat').style.display='block';$('chatName').textContent=name;await loadMessages()}
+function backInbox(){$('chat').style.display='none';$('inbox').style.display='block';currentChat=null}
+async function loadMessages(){if(!currentChat)return;let {data,error}=await sb.from('messages').select('*,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').or(`and(sender_id.eq.${user.id},receiver_id.eq.${currentChat}),and(sender_id.eq.${currentChat},receiver_id.eq.${user.id})`).order('created_at');if(error)return $('chatBody').textContent=error.message;$('chatBody').innerHTML=(data||[]).map(m=>`<div class="bubble ${m.sender_id===user.id?'me':''}">${esc(m.body)}</div>`).join('');$('chatBody').scrollTop=$('chatBody').scrollHeight}
+async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function ago(t){let m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h'}
+if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(user){await ensureProfile();loadProfile();loadContacts();refreshMessageBadge()}loadFeed()});sb.auth.onAuthStateChange((event,s)=>{user=s?.user||null;if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'){ensureProfile().then(()=>{loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}})}else loadFeed();
+
+// Phase 2: approval workflow, admin moderation, richer story/reel rendering.
+// Private Storage helpers: database stores object paths, never expiring signed URLs.
+const MEDIA_BUCKET='community-media';
+function mediaObjectPath(value){
+  if(!value)return null;
+  if(!/^https?:\/\//i.test(value))return value;
+  const marker='/storage/v1/object/public/'+MEDIA_BUCKET+'/';
+  const signedMarker='/storage/v1/object/sign/'+MEDIA_BUCKET+'/';
+  const i=value.indexOf(marker);if(i>=0)return decodeURIComponent(value.slice(i+marker.length).split('?')[0]);
+  const j=value.indexOf(signedMarker);if(j>=0)return decodeURIComponent(value.slice(j+signedMarker.length).split('?')[0]);
+  return null;
+}
+async function mediaUrl(value){
+  const path=mediaObjectPath(value);if(!path)return value||'';
+  const {data,error}=await sb.storage.from(MEDIA_BUCKET).createSignedUrl(path,3600);
+  if(error){console.warn('Could not create media URL:',error.message);return '';}
+  return data.signedUrl;
+}
+async function uploadCommunityFile(file,folder){
+  const allowed=['image/jpeg','image/png','image/webp','video/mp4'];
+  if(!allowed.includes(file.type))throw new Error('Only JPG, PNG, WEBP images and MP4 videos are allowed.');
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+  const path=user.id+'/'+folder+'/'+Date.now()+'_'+safeName;
+  const {error}=await sb.storage.from(MEDIA_BUCKET).upload(path,file,{upsert:false,contentType:file.type});
+  if(error)throw error;return path;
+}
+async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data){await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7),approval_status:'pending'});}}
+async function membershipState(){if(!user||!sb)return {approved:false,admin:false};let [{data:p},{data:a}]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle()]);let admin=!!a,approved=admin||p?.approval_status==='approved';$('adminPanel').style.display=admin?'block':'none';if(admin)loadPendingMembers();if(!approved)toast('Your account is awaiting admin approval.');return {approved,admin}}
+async function publish(){
+ if(!sb||!user)return $('composeStatus').textContent='Sign in first.';
+ let state=await membershipState();if(!state.approved)return $('composeStatus').textContent='Your account is awaiting admin approval.';
+ let text=$('postText').value.trim(),file=$('mediaFile').files[0];
+ if(!text&&!file)return $('composeStatus').textContent='Write something or select media.';
+ $('composeStatus').textContent='Uploading…';let media_url=null,media_type=null;
+ try{if(file){media_url=await uploadCommunityFile(file,composeKind==='story'?'stories':'posts');media_type=file.type.startsWith('video/')?'video':'image';}}catch(e){$('composeStatus').textContent=e.message;return;}
+ let table=composeKind==='story'?'stories':'posts';let row={user_id:user.id,body:text,media_url,media_type};
+ if(composeKind==='story')row.expires_at=new Date(Date.now()+86400000).toISOString();
+ let {error}=await sb.from(table).insert(row);$('composeStatus').textContent=error?error.message:'Published.';
+ if(!error){closeModal('composeModal');$('postText').value='';$('mediaFile').value='';await loadFeed();}
+}
+async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let state=await membershipState();if(!state.approved)return toast('Account approval is required for messaging.');let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
+async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let state=await membershipState();if(!state.approved){$('contacts').innerHTML='<p class="hint">Your registration is waiting for admin approval. Messaging will unlock after approval.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username,avatar_url').eq('approval_status','approved').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="presence-avatar"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No approved members yet.</p>'}
+async function loadPendingMembers(){if(!user)return;let {data,error}=await sb.from('profiles').select('id,full_name,username,created_at').eq('approval_status','pending').order('created_at');if(error){$('pendingMembers').textContent=error.message;return}$('pendingMembers').innerHTML=(data||[]).map(m=>`<div class="contact"><div class="who"><b>${esc(m.full_name||'Member')}</b><div class="muted">@${esc(m.username||'member')}</div></div><button class="primary" onclick="approveMember('${m.id}')">Approve</button><button class="field" style="width:auto" onclick="rejectMember('${m.id}')">Reject</button></div>`).join('')||'No pending registrations.'}
+async function approveMember(id){let {error}=await sb.from('profiles').update({approval_status:'approved'}).eq('id',id);toast(error?error.message:'Member approved');loadPendingMembers()}
+async function rejectMember(id){if(!confirm('Reject and remove this registration?'))return;let {error}=await sb.from('profiles').update({approval_status:'rejected'}).eq('id',id);toast(error?error.message:'Registration rejected');loadPendingMembers()}
+async function viewStory(id){
+ const {data,error}=await sb.from('stories').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!stories_user_id_fkey(full_name)').eq('id',id).single();
+ if(error)return toast(error.message);
+ activeStoryItems=[data];activeStoryIndex=0;openModal('storyViewer');await renderActiveStory();
+}
+
+async function loadReels(){
+ const host=$("reelFeed");if(!sb){host.innerHTML='<p style="color:white;padding:20px">Connect to view Reels.</p>';return;}
+ host.innerHTML='<p style="color:white;padding:20px">Loading Reels…</p>';
+ const {data,error}=await sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username,avatar_url)').eq('media_type','video').order('created_at',{ascending:false}).limit(50);
+ if(error){host.textContent=error.message;return;}const vids=data||[];
+ if(!vids.length){host.innerHTML='<p style="color:white;padding:20px">No Reels yet. Create a Reel to get started.</p>';return;}
+ const cards=await Promise.all(vids.map(async v=>{
+  const [likes,comments,mine,url]=await Promise.all([sb.from('post_likes').select('post_id',{count:'exact',head:true}).eq('post_id',v.id),sb.from('post_comments').select('id',{count:'exact',head:true}).eq('post_id',v.id),user?sb.from('post_likes').select('post_id').eq('post_id',v.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null}),mediaUrl(v.media_url)]);
+  return '<article class="reel-card" id="reel-'+v.id+'">'+(url?'<video class="reel-video" data-reel="'+v.id+'" src="'+esc(url)+'" autoplay muted playsinline loop preload="auto"></video>':'<p style="color:white">Video unavailable</p>')+'<div class="reel-hint">Swipe up for next Reel · Tap video for sound</div><div class="reel-overlay"><div class="reel-author profile-tap" data-profile-id="'+v.user_id+'">🌿 '+esc(v.profiles?.full_name||'Member')+'</div><div class="reel-caption">'+esc(v.body||'')+'</div></div><div class="reel-actions"><button id="reel-like-'+v.id+'" class="'+(mine.data?'liked':'')+'" onclick="likeReel(\''+v.id+'\')"><b>'+(mine.data?'♥':'♡')+'</b><span id="reel-like-count-'+v.id+'">'+(likes.count||0)+'</span> Like</button><button onclick="toggleReelComments(\''+v.id+'\')"><b>▢</b><span id="reel-comment-count-'+v.id+'">'+(comments.count||0)+'</span> Comment</button><button onclick="shareReel(\''+v.id+'\')"><b>↗</b>Share</button></div><div id="reel-comments-'+v.id+'" class="reel-comments-overlay"></div></article>';
+ }));
+ host.innerHTML='<div class="reel-scroll">'+cards.join('')+'</div>';
+ host.querySelectorAll('[data-profile-id]').forEach(el=>el.addEventListener('click',()=>openMemberProfile(el.dataset.profileId)));
+ const videos=[...host.querySelectorAll('.reel-video')];
+ if(window.reelObserver)window.reelObserver.disconnect();
+ window.reelObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{const v=entry.target;if(entry.isIntersecting&&entry.intersectionRatio>=0.7){videos.forEach(other=>{if(other!==v)other.pause()});v.play().catch(()=>{});}else v.pause();}),{root:host.querySelector('.reel-scroll'),threshold:[0,0.7,1]});
+ videos.forEach(v=>{window.reelObserver.observe(v);v.addEventListener('click',()=>{if(v.muted){v.muted=false;v.play().catch(()=>{});}else if(v.paused)v.play().catch(()=>{});else v.pause();});});
+}
+async function likeReel(id){if(!user)return showAuth();const b=$("reel-like-"+id),c=$("reel-like-count-"+id);if(!b||!c)return;b.disabled=true;const {data,error}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();if(error){b.disabled=false;return toast(error.message);}if(data){const r=await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id);if(r.error){b.disabled=false;return toast(r.error.message);}c.textContent=Math.max(0,Number(c.textContent)-1);b.classList.remove('liked');b.firstChild.textContent='♡ Like · ';}else{const r=await sb.from('post_likes').insert({post_id:id,user_id:user.id});if(r.error){b.disabled=false;return toast(r.error.message);}c.textContent=Number(c.textContent)+1;b.classList.add('liked');b.firstChild.textContent='♥ Liked · ';}b.disabled=false;}
+function toggleReelComments(id){const box=$("reel-comments-"+id);if(!box)return;const open=!box.classList.contains('open');box.classList.toggle('open',open);if(open)loadReelComments(id);}
+async function loadReelComments(id){const box=$("reel-comments-"+id);box.textContent='Loading…';const {data,error}=await sb.from('post_comments').select('id,body,created_at,profiles:profiles!post_comments_user_id_fkey(full_name)').eq('post_id',id).order('created_at',{ascending:true}).limit(50);if(error){box.textContent=error.message;return;}box.innerHTML=(data||[]).map(x=>'<p><b>'+esc(x.profiles?.full_name||'Member')+'</b>: '+esc(x.body||'')+'</p>').join('')+'<button onclick="commentReel(\''+id+'\')">＋ Add comment</button>';}
+async function commentReel(id){if(!user)return showAuth();const state=await membershipState();if(!state.approved)return toast('Account approval is required.');const body=prompt('Write your comment');if(!body||!body.trim())return;const {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body:body.trim()});if(error)return toast(error.message);const c=$("reel-comment-count-"+id);if(c)c.textContent=Number(c.textContent)+1;await loadReelComments(id);}
+async function shareReel(id){const url=location.href.split('#')[0]+'#reel-'+id;try{if(navigator.share)await navigator.share({title:'Jamiatus Salehat Reel',url});else{await navigator.clipboard.writeText(url);toast('Reel link copied');}}catch(e){if(e.name!=='AbortError')toast('Could not share Reel');}}
+const oldGo=go;go=function(p,b){oldGo(p,b);if(p==='reels')loadReels();if(p==='profile'&&user)membershipState()};
+
+async function loadAdminMessages(){
+ const panel=$('adminMessages');if(!panel)return;
+ if(!user||!sb){panel.textContent='Sign in as an administrator first.';return;}
+ panel.textContent='Checking administrator access…';
+ const {data:admin,error:adminError}=await sb.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();
+ if(adminError||!admin){panel.textContent='Access denied. Administrator account required.';return;}
+ panel.textContent='Loading recent messages…';
+ const {data,error}=await sb.from('messages').select('id,body,created_at,sender_id,receiver_id,sender:profiles!messages_sender_id_fkey(full_name,username),receiver:profiles!messages_receiver_id_fkey(full_name,username)').order('created_at',{ascending:false}).limit(100);
+ if(error){panel.textContent='Could not load messages: '+error.message;return;}
+ if(!data||!data.length){panel.textContent='No messages found.';return;}
+ panel.innerHTML=data.map(m=>'<div class="panel" style="margin:7px 0"><div class="muted"><b>'+esc(m.sender?.full_name||'Member')+'</b> → <b>'+esc(m.receiver?.full_name||'Member')+'</b> · '+esc(new Date(m.created_at).toLocaleString())+'</div><div style="white-space:pre-wrap;margin-top:6px">'+esc(m.body||'')+'</div></div>').join('');
+}
+
+/* Phase 3: engagement, profile gallery, activity notifications and contact search. */
+async function loadFeed(){
+ const feed=$('feed');if(!sb){feed.innerHTML='<div class="status">Supabase connection is not configured.</div>';return;}
+ feed.innerHTML='<div class="status">Loading posts…</div>';
+ loadStories().catch(e=>console.warn('Stories load:',e));
+ if(user)loadNotifications().catch(e=>console.warn('Notification badge:',e));
+ try{
+  const result=await sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username,avatar_url)').eq('media_type','image').order('created_at',{ascending:false}).limit(50);
+  if(result.error){feed.innerHTML='<div class="status">Posts error: '+esc(result.error.message)+'</div>';return;}
+  const posts=result.data||[];if(!posts.length){feed.innerHTML='<div class="status">No posts yet. Be the first to share something!</div>';return;}
+  const stats=await Promise.all(posts.map(async p=>{
+   const [likes,comments,mine]=await Promise.all([
+    sb.from('post_likes').select('post_id',{count:'exact',head:true}).eq('post_id',p.id),
+    sb.from('post_comments').select('id',{count:'exact',head:true}).eq('post_id',p.id),
+    user?sb.from('post_likes').select('post_id').eq('post_id',p.id).eq('user_id',user.id).maybeSingle():Promise.resolve({data:null,error:null})
+   ]);
+   return {id:p.id,likes:likes.count||0,comments:comments.count||0,liked:!!mine.data};
+  }));
+  const sm=new Map(stats.map(x=>[x.id,x]));
+  const avatarUrls=new Map(await Promise.all(posts.map(async p=>[p.user_id,p.profiles?.avatar_url?await mediaUrl(p.profiles.avatar_url):''])));
+  feed.innerHTML=posts.map(p=>{const st=sm.get(p.id)||{likes:0,comments:0,liked:false};return '<article class="post" id="feed-post-'+p.id+'"><div class="author"><div class="avatar profile-tap" data-profile-id="'+p.user_id+'">'+(avatarUrls.get(p.user_id)?'<img src="'+esc(avatarUrls.get(p.user_id))+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':'🌿')+'</div><div class="who profile-tap" data-profile-id="'+p.user_id+'"><b>'+esc(p.profiles?.full_name||'Member')+'</b><div class="muted">@'+esc(p.profiles?.username||'member')+' · '+ago(p.created_at)+'</div></div><span class="badge">Community</span></div><div class="caption">'+esc(p.body||'')+'</div><div class="post-media" id="post-media-'+p.id+'"></div><div class="actions" style="display:flex;gap:12px;margin-top:12px"><button id="like-btn-'+p.id+'" class="'+(st.liked?'liked':'')+'" style="font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px;'+(st.liked?'color:#dc2626;background:#fee2e2;border:1px solid #fca5a5;':'')+'" onclick="likePost(\''+p.id+'\')">'+(st.liked?'♥ Liked':'♡ Like')+'</button><button style="font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px" onclick="commentPost(\''+p.id+'\')">◯ Comment</button></div><div id="post-stats-'+p.id+'" style="font-size:13px;color:var(--muted);padding:8px 2px;border-bottom:1px solid var(--line)"><b id="like-count-'+p.id+'">'+st.likes+'</b> likes · <b id="comment-count-'+p.id+'">'+st.comments+'</b> comments</div><div id="comments-'+p.id+'" class="comment-panel"></div></article>';}).join('');
+  feed.querySelectorAll('[data-profile-id]').forEach(el=>el.addEventListener('click',()=>openMemberProfile(el.dataset.profileId)));
+  for(const p of posts){if(p.media_url){mediaUrl(p.media_url).then(url=>{const el=$('post-media-'+p.id);if(!url||!el)return;el.innerHTML=p.media_type==='video'?'<video controls playsinline src="'+esc(url)+'" style="width:100%;border-radius:9px"></video>':'<img src="'+esc(url)+'" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px">';}).catch(e=>console.warn(e));}}
+ }catch(e){feed.innerHTML='<div class="status">Could not load posts: '+esc(e.message||String(e))+'</div>';console.error(e);}
+}
+async function likePost(id){
+ if(!user)return showAuth();
+ const btn=$('like-btn-'+id),count=$('like-count-'+id);if(!btn||!count)return;
+ btn.disabled=true;
+ const {data:existing,error:checkError}=await sb.from('post_likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle();
+ if(checkError){btn.disabled=false;return toast('Like check failed: '+checkError.message);}
+ if(existing){
+  const {error}=await sb.from('post_likes').delete().eq('post_id',id).eq('user_id',user.id);
+  if(error){btn.disabled=false;return toast('Unlike failed: '+error.message);}
+  btn.textContent='♡ Like';btn.style='font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px';btn.classList.remove('liked');count.textContent=Math.max(0,Number(count.textContent)-1);
+ }else{
+  const {error}=await sb.from('post_likes').insert({post_id:id,user_id:user.id});
+  if(error){btn.disabled=false;return toast('Like failed: '+error.message);}
+  btn.textContent='♥ Liked';btn.style='font-size:16px;padding:11px 18px;min-height:44px;border-radius:24px;color:#dc2626;background:#fee2e2;border:1px solid #fca5a5;transform:scale(1.06)';btn.classList.add('liked');count.textContent=Number(count.textContent)+1;setTimeout(()=>{btn.style.transform='scale(1)'},180);
+ }
+ btn.disabled=false;
+}
+async function commentPost(id){
+ if(!user)return showAuth();
+ const state=await membershipState();if(!state.approved)return toast('Account approval is required to comment.');
+ const body=prompt('Write your comment');if(!body||!body.trim())return;
+ const {error}=await sb.from('post_comments').insert({post_id:id,user_id:user.id,body:body.trim()});
+ if(error)return toast('Comment failed: '+error.message);
+ const count=$('comment-count-'+id);if(count)count.textContent=Number(count.textContent)+1;
+ toast('Comment added');await viewComments(id);
+}
+function toggleComments(id){const box=$("comments-"+id);if(!box)return;const opening=!box.classList.contains('open');box.classList.toggle('open',opening);if(opening)viewComments(id);}
+async function viewComments(id){const target=$("comments-"+id);if(!target)return;target.textContent='Loading comments…';const {data,error}=await sb.from('post_comments').select('id,body,created_at,profiles:profiles!post_comments_user_id_fkey(full_name)').eq('post_id',id).order('created_at',{ascending:true}).limit(50);if(error){target.textContent='Comments unavailable: '+error.message;return;}target.innerHTML=((data||[]).map(x=>'<div style="border-top:1px solid var(--line);padding:7px 2px"><b>'+esc(x.profiles?.full_name||'Member')+'</b><div>'+esc(x.body||'')+'</div><small class="muted">'+ago(x.created_at)+'</small></div>').join('')||'<p class="hint">No comments yet.</p>')+'<button style="margin-top:8px;padding:9px 14px;border-radius:20px" onclick="commentPost(\''+id+'\')">＋ Add comment</button>';}
 async function renderProfileMedia(items,type,target,profile){
  target.innerHTML='';
  const filtered=(items||[]).filter(p=>p.media_url&&p.media_type===type);
