@@ -90,6 +90,16 @@ object CommunityRepository {
     suspend fun getStories(): List<CommunityStory> =
         client.from("stories").select().decodeList<CommunityStory>()
 
+    suspend fun publishStory(userId: String, body: String) {
+        client.from("stories").insert(
+            NewCommunityStory(
+                userId = userId,
+                body = body,
+                expiresAt = java.time.Instant.now().plusSeconds(86400).toString()
+            )
+        )
+    }
+
     suspend fun getApprovedMembers(exceptUserId: String): List<MemberProfile> =
         client.from("profiles").select().decodeList<MemberProfile>()
             .filter { it.approvalStatus == "approved" && it.id != exceptUserId }
@@ -150,4 +160,12 @@ data class NewCommunityMessage(
     @SerialName("sender_id") val senderId: String,
     @SerialName("receiver_id") val receiverId: String,
     val body: String
+)
+
+
+@Serializable
+data class NewCommunityStory(
+    @SerialName("user_id") val userId: String,
+    val body: String? = null,
+    @SerialName("expires_at") val expiresAt: String
 )
