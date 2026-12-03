@@ -87,6 +87,40 @@ object CommunityRepository {
         client.from("posts").insert(NewCommunityPost(userId = userId, body = body))
     }
 
+    suspend fun uploadCommunityMedia(userId: String, file: java.io.File, mimeType: String, folder: String): String {
+        require(file.length() in 1..(100L * 1024L * 1024L)) { "Media file must be between 1 byte and 100 MB." }
+        require(mimeType in setOf("image/jpeg", "image/png", "image/webp", "video/mp4")) {
+            "Only JPG, PNG, WEBP images and MP4 videos are allowed."
+        }
+        val extension = when (mimeType) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "mp4"
+        }
+        val path = "$userId/$folder/${java.util.UUID.randomUUID()}.$extension"
+        client.storage.from("community-media").upload(path, file) { upsert = false }
+        return path
+    }
+
+    suspend fun publishPostWithMedia(userId: String, body: String, mediaPath: String?, mediaType: String?) {
+        client.from("posts").insert(
+            NewCommunityPost(userId = userId, body = body, mediaUrl = mediaPath, mediaType = mediaType)
+        )
+    }
+
+    suspend fun publishStoryWithMedia(userId: String, body: String, mediaPath: String?, mediaType: String?) {
+        client.from("stories").insert(
+            NewCommunityStory(
+                userId = userId,
+                body = body,
+                mediaUrl = mediaPath,
+                mediaType = mediaType,
+                expiresAt = java.time.Instant.now().plusSeconds(86400).toString()
+            )
+        )
+    }
+
     suspend fun getStories(): List<CommunityStory> =
         client.from("stories").select().decodeList<CommunityStory>()
 
