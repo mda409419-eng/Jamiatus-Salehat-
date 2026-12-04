@@ -83,7 +83,7 @@ let pendingPhone=null,pendingEmail=null;
 function showAuth(){openModal('authModal');updateAuthFields()}
 function updateAuthFields(){let phoneMode=$('authMethod').value==='phone';$('authEmailWrap').style.display=phoneMode?'none':'block';$('authPhoneWrap').style.display=phoneMode?'block':'none';$('authOtpWrap').hidden=true;$('authStatus').textContent='';pendingPhone=null}
 function normalizePhone(value){let v=value.replace(/[\s()-]/g,'');if(/^\d{10}$/.test(v))v='+91'+v;else if(/^0\d{10}$/.test(v))v='+91'+v.slice(1);if(!/^\+[1-9]\d{7,14}$/.test(v))return '';return v}
-async function finishAuth(data){if(!data||!data.session)return;user=data.user;closeModal('authModal');await ensureProfile();await loadProfile();await loadFeed();await loadContacts()}
+async function finishAuth(data){if(!data||!data.session)return;user=data.user;closeModal('authModal');await prepareAdminSupportShortcut();await ensureProfile();await loadProfile();await loadFeed();await loadContacts()}
 async function register(){
  if(!sb)return $('authStatus').textContent='Supabase config is missing.';
  let password=$('authPassword').value,name=$('authName').value.trim();
@@ -284,7 +284,7 @@ async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!cur
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ago(t){let m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h'}
 window.addEventListener('error',e=>{if(e?.message)toast('Website error: '+e.message+'. Please contact Admin.');});window.addEventListener('unhandledrejection',e=>{const m=e?.reason?.message||String(e?.reason||'Unknown error');toast('Website error: '+m+'. Please contact Admin.');});
-if(sb){prepareAdminSupportShortcut();sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(data.session)saveAccountSession(data.session);if(user){await ensureProfile();await membershipState();loadProfile();loadContacts();refreshMessageBadge()}loadFeed()});sb.auth.onAuthStateChange((event,s)=>{if(s?.user)saveAccountSession(s);user=s?.user||null;if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'){ensureProfile().then(async()=>{await membershipState();loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}})}else loadFeed();
+if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(data.session)saveAccountSession(data.session);if(user){await prepareAdminSupportShortcut();await ensureProfile();await membershipState();loadProfile();loadContacts();refreshMessageBadge()}loadFeed()});sb.auth.onAuthStateChange((event,s)=>{if(s?.user)saveAccountSession(s);user=s?.user||null;if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'){ensureProfile().then(async()=>{await membershipState();loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}})}else loadFeed();
 
 // Phase 2: approval workflow, admin moderation, richer story/reel rendering.
 // Private Storage helpers: database stores object paths, never expiring signed URLs.
