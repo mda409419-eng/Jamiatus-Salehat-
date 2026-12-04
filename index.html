@@ -84,7 +84,7 @@ function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id)
 let pendingPhone=null,pendingEmail=null;
 function showAuth(){openModal('authModal');updateAuthFields();$('authTitle').textContent='Welcome to Jamiatus Salehat';const close=$('authModal').querySelector('.close');if(close)close.style.display='none'}
 function setAuthStatus(message,isError=false){const el=$('authStatus');el.textContent=message||'';el.classList.toggle('auth-error',!!isError)}
-let pendingReapplyEmail=null,pendingReapplyPhone=null,reapplyOtpInProgress=false;
+let pendingReapplyEmail=null,pendingReapplyPhone=null,reapplyOtpInProgress=false,passwordLoginInProgress=false;
 async function requestRejectedReapplyOtp(email,phone){pendingReapplyEmail=email||null;pendingReapplyPhone=phone||null;$('authOtpWrap').hidden=false;$('authOtp').value='';const btn=$('authOtpWrap').querySelector('button');btn.textContent='Verify new OTP';btn.onclick=verifyRejectedReapplyOtp;setAuthStatus('24 hours complete. Naya OTP bheja ja raha hai…');const result=email?await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}}):await sb.auth.signInWithOtp({phone});if(result.error){setAuthStatus('OTP send nahi hua: '+result.error.message,true);return;}setAuthStatus('24 hours complete. Dobara account activate karne ke liye email/SMS OTP enter karein. Admin ko phir se review request milegi.');}
 async function verifyRejectedReapplyOtp(){const token=$('authOtp').value.trim();if(!token)return setAuthStatus('OTP enter karein.',true);reapplyOtpInProgress=true;setAuthStatus('OTP verify ho raha hai…');const result=pendingReapplyEmail?await sb.auth.verifyOtp({email:pendingReapplyEmail,token,type:'email'}):await sb.auth.verifyOtp({phone:pendingReapplyPhone,token,type:'sms'});if(result.error){reapplyOtpInProgress=false;setAuthStatus('OTP verify nahi hua: '+result.error.message,true);return;}const name=$('authName').value.trim()||result.data.user?.user_metadata?.full_name||'Member';const {error}=await sb.rpc('reapply_after_rejection',{p_full_name:name});if(error){reapplyOtpInProgress=false;await sb.auth.signOut();user=null;document.body.classList.add('signed-out');setAuthStatus('Re-application failed: '+error.message,true);return;}reapplyOtpInProgress=false;pendingReapplyEmail=null;pendingReapplyPhone=null;setAuthStatus('OTP verified. Account dobara active hai aur Admin review mein bhej diya gaya hai.');await finishAuth(result.data);}
 function updateAuthFields(){let phoneMode=$('authMethod').value==='phone';$('authEmailWrap').style.display=phoneMode?'none':'block';$('authPhoneWrap').style.display=phoneMode?'block':'none';$('authOtpWrap').hidden=true;$('authStatus').textContent='';pendingPhone=null}
@@ -132,21 +132,23 @@ async function verifyPhoneOtp(){
 async function login(){
  if(!sb)return setAuthStatus('Supabase config is missing.',true);
  let password=$('authPassword').value;if(!password)return setAuthStatus('Enter your password.',true);
- setAuthStatus('Signing in…');
+ setAuthStatus('Signing in…');passwordLoginInProgress=true;
  let credentials,email=null,phone=null;
  if($('authMethod').value==='email'){email=$('authEmail').value.trim();if(!email)return setAuthStatus('Enter your email address.',true);credentials={email,password};}
  else{phone=normalizePhone($('authPhone').value);if(!phone)return setAuthStatus('Enter a valid mobile number.',true);credentials={phone,password};}
  let {data,error}=await sb.auth.signInWithPassword(credentials);
- if(error){setAuthStatus(error.message,true);return;}
- if(!data.session)return setAuthStatus('Sign-in session nahi mila. Dobara try karein.',true);
+ if(error){passwordLoginInProgress=false;setAuthStatus(error.message,true);return;}
+ if(!data.session){passwordLoginInProgress=false;return setAuthStatus('Sign-in session nahi mila. Dobara try karein.',true);}
  const {data:profile,error:profileError}=await sb.from('profiles').select('approval_status,rejected_until').eq('id',data.user.id).maybeSingle();
- if(profileError){await sb.auth.signOut();user=null;document.body.classList.add('signed-out');return setAuthStatus('Account status check failed. Please contact Admin.',true);}
+ if(profileError){passwordLoginInProgress=false;await sb.auth.signOut();user=null;document.body.classList.add('signed-out');return setAuthStatus('Account status check failed. Please contact Admin.',true);}
  if(profile?.approval_status==='rejected'){
+  passwordLoginInProgress=false;
   const until=profile.rejected_until?new Date(profile.rejected_until):null;
   await sb.auth.signOut();user=null;document.body.classList.add('signed-out');
   if(until&&until.getTime()>Date.now()){const remaining=until.getTime()-Date.now(),hours=Math.floor(remaining/3600000),minutes=Math.ceil((remaining%3600000)/60000);setAuthStatus('Aapko Admin ne reject kiya hai. Aap '+hours+' ghante '+minutes+' minute baad naya account bana sakte hain. 24 hours poore hone ke baad OTP verify karna zaroori hoga.',true);return;}
   await requestRejectedReapplyOtp(email,phone);return;
  }
+ passwordLoginInProgress=false;
  await finishAuth(data);
 }
 async function sendPasswordRecovery(){
@@ -294,7 +296,7 @@ async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!cur
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function ago(t){let m=Math.floor((Date.now()-new Date(t))/60000);return m<1?'now':m<60?m+'m':Math.floor(m/60)+'h'}
 window.addEventListener('error',e=>{if(e?.message)toast('Website error: '+e.message+'. Please contact Admin.');});window.addEventListener('unhandledrejection',e=>{const m=e?.reason?.message||String(e?.reason||'Unknown error');toast('Website error: '+m+'. Please contact Admin.');});
-if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(data.session)saveAccountSession(data.session);if(user){document.body.classList.remove('signed-out');await prepareAdminSupportShortcut();await ensureProfile();const state=await membershipState();if(state.rejected){await sb.auth.signOut();user=null;document.body.classList.add('signed-out');showAuth()}else{loadProfile();loadContacts();refreshMessageBadge()}}else{document.body.classList.add('signed-out');showAuth()}loadFeed()});sb.auth.onAuthStateChange(async(event,s)=>{if(s?.user)saveAccountSession(s);user=s?.user||null;document.body.classList.toggle('signed-out',!user);if(!user){signedInIsAdmin=false;const contact=$('errorAdminLink');if(contact)contact.hidden=true;}else{await prepareAdminSupportShortcut();}if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'&&!reapplyOtpInProgress){ensureProfile().then(async()=>{const state=await membershipState();if(state.rejected){await sb.auth.signOut();user=null;document.body.classList.add('signed-out');showAuth();return;}loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}else if(!user&&event==='SIGNED_OUT'){showAuth()}})}else loadFeed();
+if(sb){sb.auth.getSession().then(async({data})=>{user=data.session?.user||null;if(data.session)saveAccountSession(data.session);if(user){document.body.classList.remove('signed-out');await prepareAdminSupportShortcut();await ensureProfile();const state=await membershipState();if(state.rejected){await sb.auth.signOut();user=null;document.body.classList.add('signed-out');showAuth()}else{loadProfile();loadContacts();refreshMessageBadge()}}else{document.body.classList.add('signed-out');showAuth()}loadFeed()});sb.auth.onAuthStateChange(async(event,s)=>{if(s?.user)saveAccountSession(s);user=s?.user||null;document.body.classList.toggle('signed-out',!user);if(!user){signedInIsAdmin=false;const contact=$('errorAdminLink');if(contact)contact.hidden=true;}else{await prepareAdminSupportShortcut();}if(event==='PASSWORD_RECOVERY'){openModal('resetPasswordModal');$('resetPasswordStatus').textContent='';}if(user&&event!=='PASSWORD_RECOVERY'&&!reapplyOtpInProgress&&!passwordLoginInProgress){ensureProfile().then(async()=>{const state=await membershipState();if(state.rejected){await sb.auth.signOut();user=null;document.body.classList.add('signed-out');showAuth();return;}loadProfile();loadFeed();loadContacts();refreshMessageBadge()})}else if(!user&&event==='SIGNED_OUT'){showAuth()}})}else loadFeed();
 
 // Phase 2: approval workflow, admin moderation, richer story/reel rendering.
 // Private Storage helpers: database stores object paths, never expiring signed URLs.
