@@ -81,6 +81,11 @@ begin
   if v_id is null then
     raise exception 'Sign in is required' using errcode = '42501';
   end if;
+  -- Require the latest authentication method in the signed JWT to be a fresh OTP,
+  -- not merely a password session that could call this RPC directly.
+  if coalesce(auth.jwt()->'amr'->0->>'method', '') <> 'otp' then
+    raise exception 'A fresh email or SMS OTP verification is required' using errcode = '42501';
+  end if;
   if p_full_name is null or char_length(btrim(p_full_name)) < 2 or char_length(btrim(p_full_name)) > 80 then
     raise exception 'Enter a name between 2 and 80 characters';
   end if;
