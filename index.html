@@ -79,7 +79,7 @@ if(window.supabase&&window.SUPABASE_URL&&window.SUPABASE_ANON_KEY&&!window.SUPAB
 function toast(s){const h=$('globalStatus');if(!h)return;h.textContent=String(s||'');const bad=/(error|failed|denied|unavailable|invalid|cannot|could not|expired|rejected)/i.test(String(s||''));h.classList.toggle('error-status',bad);h.classList.toggle('success-status',!bad);const l=$('errorAdminLink');if(l)l.hidden=!bad;}
 function go(p,b){if(!['home','reels','messages','alerts','profile'].includes(p))p='home';document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(p).classList.add('active');document.querySelectorAll('.bottom button').forEach(x=>x.classList.remove('active'));const navButton=b||document.querySelector('.bottom button[data-page="'+p+'"]');if(navButton)navButton.classList.add('active');try{history.replaceState(null,'','#'+p);}catch(e){}if(p==='messages'){loadContacts();refreshMessageBadge();}if(p==='profile')loadProfile()}
 function openModal(id){$(id).classList.add('open')}function closeModal(id){$(id).classList.remove('open')}
-let pendingPhone=null;
+let pendingPhone=null,pendingEmail=null;
 function showAuth(){openModal('authModal');updateAuthFields()}
 function updateAuthFields(){let phoneMode=$('authMethod').value==='phone';$('authEmailWrap').style.display=phoneMode?'none':'block';$('authPhoneWrap').style.display=phoneMode?'block':'none';$('authOtpWrap').hidden=true;$('authStatus').textContent='';pendingPhone=null}
 function normalizePhone(value){let v=value.replace(/[\s()-]/g,'');if(/^\d{10}$/.test(v))v='+91'+v;else if(/^0\d{10}$/.test(v))v='+91'+v.slice(1);if(!/^\+[1-9]\d{7,14}$/.test(v))return '';return v}
@@ -90,18 +90,30 @@ async function register(){
  if(!name||password.length<8)return $('authStatus').textContent='Enter your name and a password of at least 8 characters.';
  $('authStatus').textContent='Creating account…';
  if($('authMethod').value==='email'){
-  let email=$('authEmail').value.trim();if(!email)return $('authStatus').textContent='Enter your email address.';
-  let {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name}}});
-  $('authStatus').textContent=error?error.message:(data.session?'Account created and signed in.':'Account created. Email confirmation is required; check your inbox and spam folder.');
-  if(data.session)await finishAuth(data);else if(data.user)toast('Email confirmation may be required.');
+  const email=$('authEmail').value.trim();if(!email)return $('authStatus').textContent='Enter your email address.';
+  const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name}}});
+  if(error){$('authStatus').textContent=error.message;return;}
+  if(data.session){$('authStatus').textContent='Account created and verified.';await finishAuth(data);return;}
+  pendingEmail=email;$('authOtpWrap').hidden=false;$('authOtp').value='';
+  $('authOtpWrap').querySelector('button').textContent='Verify email OTP';
+  $('authOtpWrap').querySelector('button').onclick=verifyEmailOtp;
+  $('authStatus').textContent='Email OTP sent. Inbox/spam check karein, OTP enter karke verify karein.';
  }else{
   let phone=normalizePhone($('authPhone').value);if(!phone)return $('authStatus').textContent='Enter a valid mobile number with country code, or a 10-digit Indian number.';
   let {data,error}=await sb.auth.signUp({phone,password,options:{data:{full_name:name}}});
   if(error){$('authStatus').textContent=error.message;return;}
   pendingPhone=phone;
   if(data.session){$('authStatus').textContent='Mobile account created and verified.';await finishAuth(data);}
-  else{$('authOtpWrap').hidden=false;$('authStatus').textContent='SMS OTP sent to '+phone+'. Enter the OTP to verify your number.';}
+  else{$('authOtpWrap').hidden=false;$('authOtp').value='';$('authOtpWrap').querySelector('button').textContent='Verify mobile number';$('authOtpWrap').querySelector('button').onclick=verifyPhoneOtp;$('authStatus').textContent='SMS OTP sent to '+phone+'. Enter the OTP to verify your number.';}
  }
+}
+async function verifyEmailOtp(){
+ if(!sb||!pendingEmail)return $('authStatus').textContent='Pehle email se account create karein.';
+ const token=$('authOtp').value.trim();if(!token)return $('authStatus').textContent='Email mein aaya OTP enter karein.';
+ $('authStatus').textContent='Verifying email OTP…';
+ const {data,error}=await sb.auth.verifyOtp({email:pendingEmail,token,type:'signup'});
+ $('authStatus').textContent=error?error.message:'Email verified successfully.';
+ if(data.session)await finishAuth(data);
 }
 async function verifyPhoneOtp(){
  if(!sb||!pendingPhone)return $('authStatus').textContent='Pehle mobile number se account create karein.';
@@ -150,7 +162,7 @@ async function saveNewPassword(){
  setTimeout(()=>closeModal('resetPasswordModal'),1800);
 }
 async function signOut(){if(sb)await sb.auth.signOut();user=null;toast('Signed out')}
-async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data)await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7)});}
+async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data){const {error}=await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7),approval_status:'approved',admin_review_pending:true});if(error)console.error('Profile creation failed:',error.message);}}
 function openComposer(k){if(!user)return showAuth();composeKind=k;$('composeTitle').textContent=k==='story'?'Add Story':k==='reel'?'Create Reel':'Create Post';$('postText').placeholder=k==='story'?'Write a story…':k==='reel'?'Add a reel caption…':'Share something meaningful…';openModal('composeModal')}
 async function publish(){if(!sb||!user)return $('composeStatus').textContent='Sign in and connect Supabase first.';let text=$('postText').value.trim(),file=$('mediaFile').files[0];if(!text&&!file)return $('composeStatus').textContent='Write something or select a media file.';let media_url=null,media_type=null;if(file){let ext=file.name.split('.').pop(),path=user.id+'/'+Date.now()+'.'+ext;let {error}=await sb.storage.from('community-media').upload(path,file,{upsert:false});if(error)return $('composeStatus').textContent=error.message;let {data}=sb.storage.from('community-media').getPublicUrl(path);media_url=data.publicUrl;media_type=file.type.startsWith('video')?'video':'image'}let table=composeKind==='story'?'stories':'posts';let row={user_id:user.id,body:text,media_url,media_type};if(composeKind==='story')row.expires_at=new Date(Date.now()+86400000).toISOString();let {error}=await sb.from(table).insert(row);$('composeStatus').textContent=error?error.message:'Published.';if(!error){closeModal('composeModal');$('postText').value='';$('mediaFile').value='';loadFeed()}}
 async function loadFeed(){
@@ -301,7 +313,7 @@ async function uploadCommunityFile(file,folder){
   if(error)throw error;return path;
 }
 async function ensureProfile(){if(!user)return;let {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(!data){const {error}=await sb.from('profiles').insert({id:user.id,full_name:user.user_metadata?.full_name||'Member',username:'member_'+user.id.slice(0,7),approval_status:'approved'});if(error)console.error('Profile creation failed:',error.message);}}
-async function membershipState(){if(!user||!sb)return {approved:false,admin:false};const status=$('adminDashboardStatus'),shortcut=$('adminDashboardShortcut'),panel=$('adminPanel');if(status)status.textContent='Checking administrator access…';const [pr,ar]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle()]);if(ar.error){if(status)status.textContent='Admin access check failed: '+ar.error.message;if(shortcut)shortcut.style.display='none';panel.style.display='none';console.error('Admin access check failed:',ar.error);return {approved:pr.data?.approval_status==='approved',admin:false,error:ar.error}}const admin=!!ar.data;if(!admin&&pr.data?.approval_status==='rejected'){toast('Your account was rejected. Please contact Admin.');await sb.auth.signOut();user=null;showAuth();return {approved:false,admin:false,rejected:true};}const approved=admin||pr.data?.approval_status==='approved';panel.style.display=admin?'block':'none';if(admin){if(status)status.textContent='Administrator access confirmed.';if(shortcut)shortcut.style.display='block';loadPendingMembers();if(panel.dataset.dashboardInitialized!=='yes'){panel.dataset.dashboardInitialized='yes';loadAdminDashboard();}}else{panel.dataset.dashboardInitialized='';if(shortcut)shortcut.style.display='none';if(status)status.textContent='Admin Dashboard is not enabled for this signed-in account.';}if(!approved)toast('Your account is awaiting admin approval.');return {approved,admin}}
+async function membershipState(){if(!user||!sb)return {approved:false,admin:false};const status=$('adminDashboardStatus'),shortcut=$('adminDashboardShortcut'),panel=$('adminPanel');if(status)status.textContent='Checking administrator access…';const [pr,ar]=await Promise.all([sb.from('profiles').select('approval_status').eq('id',user.id).maybeSingle(),sb.from('admins').select('user_id').eq('user_id',user.id).maybeSingle()]);if(ar.error){if(status)status.textContent='Admin access check failed: '+ar.error.message;if(shortcut)shortcut.style.display='none';panel.style.display='none';console.error('Admin access check failed:',ar.error);return {approved:pr.data?.approval_status==='approved',admin:false,error:ar.error}}const admin=!!ar.data;if(!admin&&pr.data?.approval_status==='rejected'){toast('Your account was rejected. Please contact Admin.');await sb.auth.signOut();user=null;showAuth();return {approved:false,admin:false,rejected:true};}const approved=admin||pr.data?.approval_status==='approved';panel.style.display=admin?'block':'none';if(admin){if(status)status.textContent='Administrator access confirmed.';if(shortcut)shortcut.style.display='block';loadPendingMembers();if(panel.dataset.dashboardInitialized!=='yes'){panel.dataset.dashboardInitialized='yes';loadAdminDashboard();}}else{panel.dataset.dashboardInitialized='';if(shortcut)shortcut.style.display='none';if(status)status.textContent='Admin Dashboard is not enabled for this signed-in account.';}if(!approved)toast('Your account is not active. Please contact Admin.');return {approved,admin}}
 async function publish(){
  if(!sb||!user)return $('composeStatus').textContent='Sign in first.';
  let state=await membershipState();if(!state.approved)return $('composeStatus').textContent='This account is rejected or restricted.';
@@ -314,7 +326,7 @@ async function publish(){
  let {error}=await sb.from(table).insert(row);$('composeStatus').textContent=error?error.message:'Published.';
  if(!error){closeModal('composeModal');$('postText').value='';$('mediaFile').value='';await loadFeed();}
 }
-async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let state=await membershipState();if(!state.approved)return toast('Account approval is required for messaging.');let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
+async function sendMessage(){let body=$('chatInput').value.trim();if(!body||!currentChat)return;let state=await membershipState();if(!state.approved)return toast('Account is restricted. Please contact Admin.');let {error}=await sb.from('messages').insert({sender_id:user.id,receiver_id:currentChat,body});if(error)toast(error.message);else{$('chatInput').value='';loadMessages()}}
 async function loadContacts(){if(!user||!sb){$('contacts').innerHTML='<p class="hint">Sign in to use private messages.</p>';return}let state=await membershipState();if(!state.approved){$('contacts').innerHTML='<p class="hint">Your registration is waiting for admin approval. Messaging will unlock after approval.</p>';return}let {data,error}=await sb.from('profiles').select('id,full_name,username,avatar_url').eq('approval_status','approved').neq('id',user.id).limit(50);if(error){$('contacts').textContent=error.message;return}$('contacts').innerHTML=(data||[]).map(p=>`<div class="contact" onclick="openChat('${p.id}','${esc(p.full_name||'Member')}')"><div class="presence-avatar"><div class="avatar">🌸</div><div class="who"><b>${esc(p.full_name||'Member')}</b><div class="muted">@${esc(p.username||'member')}</div></div><span class="badge">Message</span></div>`).join('')||'<p class="hint">No approved members yet.</p>'}
 async function loadPendingMembers(){if(!user||!await verifyAdmin())return;let {data,error}=await sb.from('profiles').select('id,full_name,username,created_at').eq('admin_review_pending',true).order('created_at');if(error){$('pendingMembers').textContent=error.message;return}$('pendingMembers').innerHTML=(data||[]).map(m=>`<div class="contact"><div class="who"><b>${esc(m.full_name||'Member')}</b><div class="muted">@${esc(m.username||'member')} · New account review</div></div><button class="primary" onclick="approveMember('${m.id}')">Keep active</button><button class="field" style="width:auto" onclick="rejectMember('${m.id}')">Reject &amp; sign out</button></div>`).join('')||'No new accounts waiting for review.'}
 async function approveMember(id){if(!await verifyAdmin())return toast('Access denied');let {error}=await sb.rpc('admin_set_member_approval',{p_user_id:id,p_status:'approved'});toast(error?error.message:'Member kept active; review completed.');loadPendingMembers()}
