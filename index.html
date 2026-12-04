@@ -380,6 +380,23 @@ async function loadAdminDashboard(){
  ]);
  $('adminStats').innerHTML='<div><b>'+(u.count??'—')+'</b><small>Members</small></div><div><b>'+(p.count??'—')+'</b><small>Posts</small></div><div><b>'+(vid.count??'—')+'</b><small>Reels</small></div><div><b>'+(st.count??'—')+'</b><small>Stories</small></div><div><b>'+(r.count??'—')+'</b><small>Pending reports</small></div>';
  await loadAdminReports();
+ await loadPendingContentReviews();
+}
+async function loadPendingContentReviews(){
+ const host=$('adminContentReviews');if(!host)return;
+ if(!await verifyAdmin()){host.textContent='Access denied.';return;}
+ const {data,error}=await sb.from('posts').select('id,user_id,body,media_url,media_type,created_at,profiles:profiles!posts_user_id_fkey(full_name,username)').eq('moderation_review_pending',true).order('created_at',{ascending:false}).limit(60);
+ if(error){host.textContent='Content review queue unavailable: '+error.message;return;}
+ if(!data?.length){host.innerHTML='<p class="hint">No posts or Reels waiting for review.</p>';return;}
+ host.innerHTML=data.map(x=>'<div class="panel"><b>'+(x.media_type==='video'?'Reel':'Post')+'</b><div class="muted">By '+esc(x.profiles?.full_name||'Member')+' · '+esc(new Date(x.created_at).toLocaleString())+'</div><p>'+esc(x.body||'Media attachment')+'</p>'+(x.media_url?'<a target="_blank" rel="noopener" href="'+esc(x.media_url)+'">Open media</a>':'')+'<div style="display:flex;gap:7px;margin-top:8px"><button class="primary" onclick="reviewPost(\''+x.id+'\',true)">Approve</button><button class="field" style="width:auto" onclick="reviewPost(\''+x.id+'\',false)">Reject &amp; remove</button></div></div>').join('');
+}
+async function reviewPost(id,approved){
+ if(!await verifyAdmin())return toast('Access denied');
+ const reason=approved?null:prompt('Reason for removing this content (minimum 3 characters):');
+ if(!approved&&(!reason||reason.trim().length<3))return;
+ const {error}=await sb.rpc('admin_set_post_review',{p_post_id:id,p_approved:approved,p_reason:reason?.trim()||null});
+ toast(error?error.message:(approved?'Content approved.':'Content rejected and hidden from members.'));
+ if(!error){await loadPendingContentReviews();await loadFeed();}
 }
 async function loadAdminReports(){
  const host=$('adminModeration');if(!await verifyAdmin()){host.textContent='Access denied.';return;}
